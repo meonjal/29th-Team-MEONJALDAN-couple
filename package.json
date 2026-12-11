@@ -15,7 +15,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "api:generate": "nx run api-client:generate",
-    "graph": "nx graph"
+    "graph": "nx graph",
+    "docs:check": "node tools/scripts/check-docs.mjs",
+    "prepare": "lefthook install"
   },
   "dependencies": {
     "@expo/metro": "~56.0.0",
@@ -81,6 +83,7 @@
     "jest-environment-node": "^30.5.0",
     "jest-expo": "~56.0.4",
     "jest-util": "~30.3.0",
+    "lefthook": "^2.3.2",
     "msw": "^3.0.10",
     "nx": "24.1.0",
     "orval": "^8.52.0",
