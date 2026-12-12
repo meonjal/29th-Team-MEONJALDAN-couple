@@ -25,6 +25,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
   - 디자인 토큰: `packages/design-tokens/tokens` → `pnpm tokens:generate` → iOS·Android의 `Generated`/`generated` 폴더
 - 새 TS 앱·패키지는 Nx 생성기(`pnpm nx g ...`)로 만들고 태그를 붙인다. 네이티브 모듈 추가는 각 앱 AGENTS.md를 따른다. 실제로 필요해지기 전에는 만들지 않는다.
 - 커밋·푸시할 때 git hook(lefthook)이 린트 자동 수정, 포맷, 문서 검사(커밋)와 affected 검사(푸시)를 실행한다. `--no-verify`로 건너뛰지 않는다.
+- GitHub Actions의 `uses:`는 40자리 커밋 SHA로 고정하고 버전을 주석으로 단다(`@<sha> # v1.2.3`). 새 워크플로·job에는 최소 `permissions:`와 `timeout-minutes`를 둔다. CI의 zizmor가 검사하고, Dependabot이 액션 갱신 PR을 연다.
 - 비밀 값은 커밋하지 않는다. 앱별 `.env.example`에 키 이름만 둔다.
 
 ## 문서
