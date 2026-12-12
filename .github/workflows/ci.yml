@@ -7,41 +7,108 @@ on:
   pull_request:
 
 permissions:
-  actions: read
+  actions: read # nx-set-shas가 마지막 성공 실행을 찾는 데 쓴다
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# checkout은 partial clone(filter: tree:0)을 쓰지 않는다. persist-credentials: false라서
+# 나중에 필요한 객체를 private 레포에서 받아 올 자격 증명이 없기 때문이다.
+# 외부 액션은 커밋 SHA로 고정하고 버전은 주석으로 남긴다. Dependabot이 갱신 PR을 연다.
 jobs:
+  # iOS가 영향을 받았는지만 빠르게 판단한다. main job과 iOS job이 동시에 시작하게 하기 위해서다.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.affected.outputs.ios }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
+      - id: affected
+        run: |
+          if pnpm nx show projects --affected --json | grep -q '"ios"'; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # 백엔드(TS)와 Android, 생성물·워크플로 검사.
   main:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          filter: tree:0
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
+
+      # 워크플로 보안 검사 (SHA 고정, 권한, 인젝션 등)
+      - run: pipx run zizmor==1.33.1 --offline --persona=regular .github/workflows
+
+      - run: pnpm format:check
+      - run: pnpm docs:check
+      - run: pnpm native:check
+
+      # 생성물(디자인 토큰, OpenAPI, Swift·Kotlin 클라이언트)이 원본과 일치하는지 확인한다.
+      - run: pnpm tokens:generate
+      - run: pnpm api:generate
+      - run: git diff --exit-code -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated
+
+      - run: pnpm nx affected -t lint typecheck test build --exclude=ios
+
+      - run: pnpm nx affected -t e2e --exclude=ios
+
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    # macOS 러너는 Linux보다 분당 비용이 약 10배다. 이미지와 Xcode 버전을 고정해 갑작스러운 변경을 막는다.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      - uses: nrwl/nx-set-shas@v4
-
-      - run: pnpm format:check
-      - run: pnpm docs:check
-
-      # 생성물이 백엔드 코드와 일치하는지 확인한다.
-      - run: pnpm api:generate
-      - run: git diff --exit-code -- apps/backend/openapi.json packages/api-client/src/generated
-
-      # mobile은 eas-build(클라우드) 대신 export로 번들을 검증한다.
-      - run: pnpm nx affected -t lint typecheck test build export
-
-      - run: pnpm nx affected -t e2e
+      - run: brew install xcodegen
+      - run: xcodebuild -version
+      - run: pnpm nx run-many -t lint test build -p ios

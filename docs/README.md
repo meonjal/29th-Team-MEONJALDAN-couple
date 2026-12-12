@@ -9,3 +9,4 @@
 ## ADR 목록
 
 - [0001. 레포 구조](adr/0001-repo-structure.md)
+- [0002. 커플 앱을 Swift·Kotlin 네이티브로 전환](adr/0002-native-apps.md)

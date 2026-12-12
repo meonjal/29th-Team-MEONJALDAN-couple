@@ -20,7 +20,10 @@
   "permissions": {
     "deny": [
       "Edit(/apps/backend/openapi.json)",
-      "Edit(/packages/api-client/src/generated/**)"
+      "Edit(/apps/ios/APIClient/**)",
+      "Edit(/apps/ios/CoupleKit/Sources/DesignSystem/Generated/**)",
+      "Edit(/apps/android/core/network/src/main/kotlin/com/meonjaldan/couple/core/network/generated/**)",
+      "Edit(/apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated/**)"
     ]
   }
 }

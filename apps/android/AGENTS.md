@@ -1,0 +1,39 @@
+# android (Jetpack Compose)
+
+루트 [AGENTS.md](../../AGENTS.md)를 먼저 따른다. 결정 배경은 [ADR 0002](../../docs/adr/0002-native-apps.md).
+
+## 구조
+
+```
+apps/android/
+├── app/                      # 앱 진입점(MainActivity). 화면 조립과 설정만 둔다
+├── core/
+│   ├── designsystem/         # CoupleTheme, components/. generated/Tokens.kt는 생성물
+│   └── network/              # 순수 Kotlin 모듈. generated/는 OpenAPI 생성물, ApiServices.kt만 손으로 쓴다
+├── feature/<name>/           # 기능 하나 = 모듈 하나 (Screen, ViewModel)
+└── gradle/libs.versions.toml # 의존성 버전은 여기에만 둔다
+```
+
+- feature 모듈끼리는 의존하지 않는다. core는 feature에 의존하지 않는다. 화면 연결은 `:app`에서 한다. `pnpm native:check`가 막는다.
+- 새 feature: `feature/<name>/build.gradle.kts`를 `feature/home`처럼 만들고 `settings.gradle.kts`에 `include(":feature:<name>")`, `:app` 의존성에 추가한다.
+- 색·간격·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다.
+- ViewModel은 외부 의존(API 등)을 인터페이스로 받아 테스트에서 바꾼다. 예: `feature/home/HomeViewModel.kt`.
+- 패키지 이름: `com.meonjaldan.couple.<모듈 경로>`.
+
+## 명령
+
+| 명령                         | 내용                    |
+| ---------------------------- | ----------------------- |
+| `pnpm nx run android:test`   | 단위 테스트             |
+| `pnpm nx run android:lint`   | 모듈 경계 + ktlint 검사 |
+| `pnpm nx run android:format` | ktlint 자동 수정        |
+| `pnpm nx run android:build`  | 디버그 APK 빌드         |
+
+- 에뮬레이터에서 로컬 백엔드는 `http://10.0.2.2:3000/` (`app/build.gradle.kts`의 `API_BASE_URL`).
+- compileSdk는 Compose 요구에 맞춰 37.2다. 부족한 SDK는 첫 빌드 때 자동으로 받는다.
+
+## 테스트
+
+- JUnit4 + kotlinx-coroutines-test. 각 모듈 `src/test/kotlin/`에 둔다.
+- 반드시 테스트: ViewModel의 상태 변화, 분기가 있는 로직, 버그 재현.
+- 하지 않음: 표시만 하는 Composable, 생성된 네트워크 코드.

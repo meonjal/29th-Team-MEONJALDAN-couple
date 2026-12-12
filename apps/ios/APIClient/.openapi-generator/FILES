@@ -1,0 +1,16 @@
+Package.swift
+Sources/APIs/HealthAPI.swift
+Sources/Infrastructure/APIHelper.swift
+Sources/Infrastructure/APIs.swift
+Sources/Infrastructure/CodableHelper.swift
+Sources/Infrastructure/Extensions.swift
+Sources/Infrastructure/JSONDataEncoding.swift
+Sources/Infrastructure/JSONEncodingHelper.swift
+Sources/Infrastructure/JSONValue.swift
+Sources/Infrastructure/Models.swift
+Sources/Infrastructure/OpenAPIMutex.swift
+Sources/Infrastructure/OpenISO8601DateFormatter.swift
+Sources/Infrastructure/SynchronizedDictionary.swift
+Sources/Infrastructure/URLSessionImplementations.swift
+Sources/Infrastructure/Validation.swift
+Sources/Models/HealthResponseDto.swift

@@ -67,7 +67,9 @@ const projectDirs = ['apps', 'packages'].flatMap((base) =>
         .filter(
           (entry) =>
             entry.isDirectory() &&
-            existsSync(join(root, base, entry.name, 'package.json')),
+            ['package.json', 'project.json'].some((file) =>
+              existsSync(join(root, base, entry.name, file)),
+            ),
         )
         .map((entry) => `${base}/${entry.name}`)
     : [],

@@ -1,0 +1,31 @@
+{
+  "name": "@couple/design-tokens",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "design-tokens",
+    "tags": [
+      "scope:shared",
+      "type:tokens"
+    ],
+    "targets": {
+      "generate": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/tokens/**/*",
+          "{projectRoot}/style-dictionary.config.mjs"
+        ],
+        "outputs": [
+          "{workspaceRoot}/apps/ios/CoupleKit/Sources/DesignSystem/Generated",
+          "{workspaceRoot}/apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated"
+        ],
+        "options": {
+          "command": "node style-dictionary.config.mjs",
+          "cwd": "{projectRoot}"
+        }
+      }
+    }
+  }
+}

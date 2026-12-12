@@ -49,28 +49,11 @@ Thumbs.db
 .nx/self-healing
 .nx/migrate-runs
 
-# Expo
-node_modules/
-.expo/
-.yarn/
-dist/
-npm-debug.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-*.orig.*
-web-build/
-cache/
 
 
 test-output
 # 앱 산출물
-.expo
 test-output
-apps/mobile/dist
-apps/mobile/expo-env.d.ts
 
 # 환경 변수 (.env.example만 커밋)
 .env

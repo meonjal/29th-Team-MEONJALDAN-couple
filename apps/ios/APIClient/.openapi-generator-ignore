@@ -1,0 +1,9 @@
+# Swift Package로 쓰는 데 필요 없는 생성물은 만들지 않는다.
+Cartfile
+project.yml
+git_push.sh
+*.podspec
+.swiftformat
+.gitignore
+README.md
+docs/**
