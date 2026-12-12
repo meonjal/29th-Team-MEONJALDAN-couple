@@ -33,7 +33,8 @@
       "options": {
         "command": "xcodegen generate --quiet",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     },
     "build": {
       "dependsOn": ["generate"],
@@ -42,7 +43,8 @@
       "options": {
         "command": "xcodebuild -project Couple.xcodeproj -scheme Couple -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet build",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     },
     "test": {
       "executor": "nx:run-commands",
@@ -54,7 +56,8 @@
       "options": {
         "command": "swift test --package-path CoupleKit",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     },
     "lint": {
       "executor": "nx:run-commands",

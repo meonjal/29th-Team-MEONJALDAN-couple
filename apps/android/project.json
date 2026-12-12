@@ -35,7 +35,8 @@
       "options": {
         "command": "./gradlew :app:assembleDebug",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     },
     "test": {
       "executor": "nx:run-commands",
@@ -43,7 +44,8 @@
       "options": {
         "command": "./gradlew testDebugUnitTest :core:network:test",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     },
     "lint": {
       "executor": "nx:run-commands",
@@ -54,14 +56,16 @@
           "cd apps/android && ./gradlew spotlessCheck"
         ],
         "parallel": false
-      }
+      },
+      "parallelism": false
     },
     "format": {
       "executor": "nx:run-commands",
       "options": {
         "command": "./gradlew spotlessApply",
         "cwd": "{projectRoot}"
-      }
+      },
+      "parallelism": false
     }
   }
 }
