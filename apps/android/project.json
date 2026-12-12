@@ -1,0 +1,67 @@
+{
+  "name": "android",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["scope:android", "type:app"],
+  "implicitDependencies": ["design-tokens"],
+  "targets": {
+    "generate-api": {
+      "dependsOn": [
+        {
+          "projects": ["backend"],
+          "target": "openapi"
+        }
+      ],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/apps/backend/openapi.json",
+        "{workspaceRoot}/openapitools.json"
+      ],
+      "outputs": [
+        "{projectRoot}/core/network/src/main/kotlin/com/meonjaldan/couple/core/network/generated"
+      ],
+      "options": {
+        "commands": [
+          "rm -rf apps/android/core/network/src/main/kotlin/com/meonjaldan/couple/core/network/generated apps/android/core/network/.openapi-generator",
+          "openapi-generator-cli generate -g kotlin -i apps/backend/openapi.json -o apps/android/core/network --additional-properties=library=jvm-retrofit2,serializationLibrary=kotlinx_serialization,useCoroutines=true,packageName=com.meonjaldan.couple.core.network.generated,omitGradleWrapper=true --global-property=apiTests=false,modelTests=false,apiDocs=false,modelDocs=false"
+        ],
+        "parallel": false
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "./gradlew :app:assembleDebug",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "./gradlew testDebugUnitTest :core:network:test",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "node tools/scripts/check-native-boundaries.mjs",
+          "cd apps/android && ./gradlew spotlessCheck"
+        ],
+        "parallel": false
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "./gradlew spotlessApply",
+        "cwd": "{projectRoot}"
+      }
+    }
+  }
+}

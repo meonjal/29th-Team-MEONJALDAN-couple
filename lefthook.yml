@@ -3,7 +3,7 @@
 # --no-verify로 건너뛰지 않는다. CI가 같은 검사를 다시 한다.
 
 pre-commit:
-  piped: true # 순서대로 실행: 린트 자동 수정 → 포맷 → 문서 검사
+  piped: true # 순서대로 실행
   jobs:
     - name: lint
       glob: '*.{js,mjs,cjs,ts,tsx,jsx}'
@@ -11,10 +11,32 @@ pre-commit:
       stage_fixed: true
     - name: format
       glob: '*.{js,mjs,cjs,ts,tsx,jsx,json,css,yaml,yml,md}'
+      exclude:
+        - '**/CLAUDE.md' # AGENTS.md를 가리키는 심볼릭 링크. Prettier가 심볼릭 링크를 거부한다
+        - 'CLAUDE.md'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    - name: swift-format
+      glob: '*.swift'
+      exclude:
+        - 'apps/ios/APIClient/**'
+        - '**/Generated/**'
+      run: xcrun swift-format format --in-place {staged_files}
+      stage_fixed: true
+    - name: ktlint
+      glob: '*.{kt,kts}'
+      exclude:
+        - '**/generated/**'
+      run: cd apps/android && ./gradlew spotlessApply -q
+      stage_fixed: true
+    - name: tokens
+      glob: 'packages/design-tokens/**'
+      run: pnpm tokens:generate && git add apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated
+    - name: native-boundaries
+      glob: '{**/Package.swift,**/build.gradle.kts}'
+      run: pnpm native:check
     - name: docs
-      glob: '{*.md,**/package.json}'
+      glob: '{*.md,**/package.json,**/project.json}'
       run: pnpm docs:check
 
 pre-push:

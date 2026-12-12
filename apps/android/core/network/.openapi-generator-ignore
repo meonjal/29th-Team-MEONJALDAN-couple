@@ -1,0 +1,10 @@
+# 소스만 생성한다. 빌드 설정은 손으로 쓴 build.gradle.kts를 쓴다.
+build.gradle
+settings.gradle
+proguard-rules.pro
+gradle/**
+gradlew
+gradlew.bat
+README.md
+docs/**
+src/test/**

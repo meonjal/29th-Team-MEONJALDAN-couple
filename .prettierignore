@@ -5,11 +5,14 @@
 .nx/self-healing
 pnpm-lock.yaml
 **/.next
-**/.expo
 **/test-output
 # 생성물
 apps/backend/openapi.json
-packages/api-client/src/generated
+apps/ios/APIClient
+apps/android/**/build
+apps/android/.gradle
+apps/ios/**/.build
+apps/ios/DerivedData
 # nx configure-ai-agents가 관리하는 파일
 .agents
 .claude

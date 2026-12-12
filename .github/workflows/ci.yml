@@ -15,8 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 백엔드(TS)와 Android. iOS는 macOS 러너가 필요해 아래 job에서 따로 돈다.
   main:
     runs-on: ubuntu-latest
+    outputs:
+      ios-affected: ${{ steps.affected.outputs.ios }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,18 +33,52 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
       - run: pnpm install --frozen-lockfile
 
       - uses: nrwl/nx-set-shas@v4
 
+      - id: affected
+        run: |
+          if pnpm nx show projects --affected --json | grep -q '"ios"'; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - run: pnpm format:check
       - run: pnpm docs:check
+      - run: pnpm native:check
 
-      # 생성물이 백엔드 코드와 일치하는지 확인한다.
+      # 생성물(디자인 토큰, OpenAPI, Swift·Kotlin 클라이언트)이 원본과 일치하는지 확인한다.
+      - run: pnpm tokens:generate
       - run: pnpm api:generate
-      - run: git diff --exit-code -- apps/backend/openapi.json packages/api-client/src/generated
+      - run: git diff --exit-code -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated
 
-      # mobile은 eas-build(클라우드) 대신 export로 번들을 검증한다.
-      - run: pnpm nx affected -t lint typecheck test build export
+      - run: pnpm nx affected -t lint typecheck test build --exclude=ios
 
-      - run: pnpm nx affected -t e2e
+      - run: pnpm nx affected -t e2e --exclude=ios
+
+  ios:
+    needs: main
+    if: needs.main.outputs.ios-affected == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: brew install xcodegen
+      - run: pnpm nx run-many -t lint test build -p ios
