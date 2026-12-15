@@ -1,0 +1,11 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/backend/package.json
+!apps/backend/dist/main.js
+!apps/backend/db
+apps/backend/db/*
+!apps/backend/db/migrate.mjs
+!apps/backend/db/migrations
+!apps/backend/db/migrations/**

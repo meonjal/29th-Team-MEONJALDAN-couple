@@ -9,3 +9,4 @@
 ## ADR 목록
 
 - [0001. 레포 구조](adr/0001-repo-structure.md)
+- [0002. 업무 모듈과 PostgreSQL 영속성](adr/0002-backend-persistence.md)

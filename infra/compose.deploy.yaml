@@ -1,0 +1,21 @@
+name: couple-production
+services:
+  migrate:
+    image: ${IMAGE:?Set IMAGE}
+    env_file: migration.env
+    command: ['node', 'db/migrate.mjs']
+  backend:
+    image: ${IMAGE:?Set IMAGE}
+    env_file: backend.env
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8081:3000'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1))"
+      interval: 5s
+      timeout: 4s
+      retries: 12

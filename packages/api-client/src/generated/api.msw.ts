@@ -5,13 +5,30 @@
  * OpenAPI spec version: 0.0.1
  */
 import { HttpResponse, http } from 'msw';
-import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
+import type {
+  HttpResponseResolver,
+  PathParams,
+  RequestHandlerOptions,
+} from 'msw';
 
-import { getGetHealthResponseMock } from './api.faker';
+import {
+  getGetHealthResponseMock,
+  getGetSampleResponseMock,
+  getRegisterSampleResponseMock,
+} from './api.faker';
 
-import type { HealthResponseDto } from './model';
+import type {
+  GetSampleApiResponse,
+  HealthResponseDto,
+  RegisterSampleApiResponse,
+  RegisterSampleRequest,
+} from './model';
 
-export { getGetHealthResponseMock } from './api.faker';
+export {
+  getGetHealthResponseMock,
+  getRegisterSampleResponseMock,
+  getGetSampleResponseMock,
+} from './api.faker';
 
 export const getGetHealthMockHandler = (
   overrideResponse?:
@@ -36,4 +53,62 @@ export const getGetHealthMockHandler = (
     options,
   );
 };
-export const getCoupleAPIMock = () => [getGetHealthMockHandler()];
+
+export const getRegisterSampleMockHandler = (
+  overrideResponse?:
+    | RegisterSampleApiResponse
+    | ((
+        info: Parameters<
+          HttpResponseResolver<PathParams, RegisterSampleRequest>
+        >[0],
+      ) => Promise<RegisterSampleApiResponse> | RegisterSampleApiResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, RegisterSampleRequest>(
+    '*/api/samples',
+    async (
+      info: Parameters<
+        HttpResponseResolver<PathParams, RegisterSampleRequest>
+      >[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getRegisterSampleResponseMock(),
+        { status: 201 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetSampleMockHandler = (
+  overrideResponse?:
+    | GetSampleApiResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ id: string }>>[0],
+      ) => Promise<GetSampleApiResponse> | GetSampleApiResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ id: string }>(
+    '*/api/samples/:id',
+    async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetSampleResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+export const getCoupleAPIMock = () => [
+  getGetHealthMockHandler(),
+  getRegisterSampleMockHandler(),
+  getGetSampleMockHandler(),
+];

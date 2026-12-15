@@ -4,24 +4,71 @@
  * Couple API
  * OpenAPI spec version: 0.0.1
  */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/react-query';
 
-import type { HealthResponseDto } from './model';
+import type {
+  ApiErrorResponse,
+  GetSampleApiResponse,
+  HealthResponseDto,
+  RegisterSampleApiResponse,
+  RegisterSampleRequest,
+} from './model';
 
 import { http } from '../lib/http';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
+};
 
 const withQueryKey = <T extends object, K>(
   query: T,
@@ -160,6 +207,234 @@ export function useGetHealth<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetHealthQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getRegisterSampleUrl = () => {
+  return `/api/samples`;
+};
+
+export const registerSample = async (
+  registerSampleRequest: RegisterSampleRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<RegisterSampleApiResponse> => {
+  return http<RegisterSampleApiResponse>(getRegisterSampleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(registerSampleRequest),
+  });
+};
+
+export const getRegisterSampleMutationKey = () => ['registerSample'] as const;
+
+export const getRegisterSampleMutationOptions = <
+  TError = ApiErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof registerSample>>,
+    TError,
+    RegisterSampleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof registerSample>>,
+  TError,
+  RegisterSampleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRegisterSampleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof registerSample>>,
+    RegisterSampleMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return registerSample(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegisterSampleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof registerSample>>
+>;
+export type RegisterSampleMutationBody = RegisterSampleRequest;
+export type RegisterSampleMutationError = ApiErrorResponse;
+export type RegisterSampleMutationVariables = { data: RegisterSampleRequest };
+
+export const useRegisterSample = <
+  TError = ApiErrorResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof registerSample>>,
+      TError,
+      RegisterSampleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof registerSample>>,
+  TError,
+  RegisterSampleMutationVariables,
+  TContext
+> => {
+  return useMutation(getRegisterSampleMutationOptions(options), queryClient);
+};
+
+export const getGetSampleUrl = (id: string) => {
+  return `/api/samples/${id}`;
+};
+
+export const getSample = async (
+  id: string,
+  options?: Parameters<typeof http>[1],
+): Promise<GetSampleApiResponse> => {
+  return http<GetSampleApiResponse>(getGetSampleUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSampleQueryKey = (id: string) => {
+  return [`/api/samples/${id}`] as const;
+};
+
+export const getGetSampleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSample>>,
+  TError = ApiErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSampleQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSample>>> = ({
+    signal,
+  }) => getSample(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetSampleQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSample>>
+>;
+export type GetSampleQueryError = ApiErrorResponse;
+
+export function useGetSample<
+  TData = Awaited<ReturnType<typeof getSample>>,
+  TError = ApiErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSample>>,
+          TError,
+          Awaited<ReturnType<typeof getSample>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetSample<
+  TData = Awaited<ReturnType<typeof getSample>>,
+  TError = ApiErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSample>>,
+          TError,
+          Awaited<ReturnType<typeof getSample>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetSample<
+  TData = Awaited<ReturnType<typeof getSample>>,
+  TError = ApiErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetSample<
+  TData = Awaited<ReturnType<typeof getSample>>,
+  TError = ApiErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSample>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetSampleQueryOptions(id, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

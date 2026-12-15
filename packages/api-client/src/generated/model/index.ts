@@ -5,4 +5,12 @@
  * OpenAPI spec version: 0.0.1
  */
 
+export * from './apiErrorDetail';
+export * from './apiErrorDetailFields';
+export * from './apiErrorResponse';
+export * from './getSampleApiResponse';
+export * from './getSampleResponse';
 export * from './healthResponseDto';
+export * from './registerSampleApiResponse';
+export * from './registerSampleRequest';
+export * from './registerSampleResponse';

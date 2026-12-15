@@ -1,0 +1,52 @@
+name: Backend CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: bash tools/scripts/test-deployment.sh
+      - run: pnpm nx run backend:db-check
+      - run: pnpm nx run backend:lint-sql
+      - name: Check for missing migrations
+        run: |
+          pnpm nx run backend:db-generate
+          test -z "$(git status --porcelain -- apps/backend/db/migrations)"
+      - run: pnpm api:generate
+      - run: test -z "$(git status --porcelain -- apps/backend/openapi.json packages/api-client/src/generated)"
+      - run: pnpm nx run-many -t lint typecheck test build -p backend api-client
+      - run: pnpm nx e2e backend
+      - run: docker build -t couple-backend:ci .
+      - run: bash tools/scripts/test-backend-image.sh couple-backend:ci
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-bundle
+          path: apps/backend/dist/main.js
+          overwrite: true
+          if-no-files-found: error
+
+  publish-backend:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-image.yml

@@ -6,11 +6,32 @@
  */
 import { faker } from '@faker-js/faker';
 
-import type { HealthResponseDto } from './model';
+import type {
+  GetSampleApiResponse,
+  HealthResponseDto,
+  RegisterSampleApiResponse,
+} from './model';
 
 export const getGetHealthResponseMock = (
   overrideResponse: Partial<Extract<HealthResponseDto, object>> = {},
 ): HealthResponseDto => ({
   status: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
+
+export const getRegisterSampleResponseMock = (
+  overrideResponse: Partial<Extract<RegisterSampleApiResponse, object>> = {},
+): RegisterSampleApiResponse => ({
+  data: { id: faker.string.uuid() },
+  ...overrideResponse,
+});
+
+export const getGetSampleResponseMock = (
+  overrideResponse: Partial<Extract<GetSampleApiResponse, object>> = {},
+): GetSampleApiResponse => ({
+  data: {
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
   ...overrideResponse,
 });

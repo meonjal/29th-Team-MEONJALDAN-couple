@@ -1,0 +1,60 @@
+name: Backend CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful main Backend CI run ID from the run summary
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  resolve-image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.resolve.outputs.images }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+        run: bash tools/scripts/resolve-deployment-images.sh
+
+  deploy:
+    needs: resolve-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: couple-onprem-docker-desktop
+      cancel-in-progress: false
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - if: vars.TS_OAUTH_CLIENT_ID != ''
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:couple-ci
+      - name: Migrate PostgreSQL and deploy verified backend over SSH
+        shell: bash
+        env:
+          IMAGE: ${{ fromJSON(needs.resolve-image.outputs.images)[0].image }}
+          GHCR_TOKEN: ${{ github.token }}
+          DEPLOY_HOST: ${{ vars.COUPLE_SSH_HOST }}
+          SSH_KEY: ${{ secrets.COUPLE_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.COUPLE_SSH_KNOWN_HOSTS }}
+        run: bash tools/scripts/deploy-via-ssh.sh

@@ -76,3 +76,5 @@ apps/mobile/expo-env.d.ts
 .env
 .env.*
 !.env.example
+infra/backend.env
+infra/migration.env

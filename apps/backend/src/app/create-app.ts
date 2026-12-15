@@ -1,3 +1,5 @@
+import { requestValidationPipe } from './http/validation';
+import { HttpErrorFilter } from './http/error-response';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
@@ -12,6 +14,8 @@ export async function createApp(
   options: { logger?: false } = {},
 ): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule, options);
+  app.useGlobalPipes(requestValidationPipe());
+  app.useGlobalFilters(new HttpErrorFilter());
   app.setGlobalPrefix(GLOBAL_PREFIX);
   return app;
 }
