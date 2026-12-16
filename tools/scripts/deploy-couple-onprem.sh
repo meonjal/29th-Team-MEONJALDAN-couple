@@ -25,6 +25,8 @@ trap cleanup EXIT
 docker_host=$(docker context inspect desktop-linux --format '{{.Endpoints.docker.Host}}')
 docker_cli=(docker --context desktop-linux)
 pull_cli=(docker --config "$scratch" --host "$docker_host")
+# Prevent Docker from auto-selecting the macOS keychain in a background runner.
+printf '{"auths":{"ghcr.io":{}}}\n' > "$scratch/config.json"
 printf '%s' "$GHCR_TOKEN" | "${pull_cli[@]}" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 unset GHCR_TOKEN
 "${pull_cli[@]}" pull "$IMAGE"
