@@ -14,7 +14,11 @@ docker() {
   printf '%s\n' "$*" >> "$LOG"
   case "$*" in
     'context inspect '*) echo unix:///test/docker.sock ;;
-    *' login '*) cat > /dev/null ;;
+    *' login '*)
+      # An absent auth entry lets Docker auto-select the macOS keychain helper.
+      [[ "$1" == --config ]]
+      jq -e '.auths | has("ghcr.io")' "$2/config.json" > /dev/null || return 1
+      cat > /dev/null ;;
     *' pull '*) ;;
     *' ps --all --quiet backend') printf '%s' "$PREVIOUS" ;;
     *' inspect --format '*) echo sha256:previous ;;
