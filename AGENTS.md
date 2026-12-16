@@ -9,7 +9,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 | 경로                  | 역할                                          | 태그                        |
 | --------------------- | --------------------------------------------- | --------------------------- |
 | `apps/mobile`         | 커플 앱 (Expo, React Native)                  | `scope:mobile`, `type:app`  |
-| `apps/backend`        | API 서버 (NestJS)                             | `scope:backend`, `type:app` |
+| `apps/backend`        | user-api·admin-api (NestJS)                   | `scope:backend`, `type:app` |
 | `packages/api-client` | OpenAPI에서 생성한 타입·React Query 훅·MSW 목 | `type:api-client`           |
 
 결정 배경과 태그 규칙 전문은 [docs/adr/0001-repo-structure.md](docs/adr/0001-repo-structure.md)에 있다.
@@ -20,6 +20,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 - 작업을 마치면 `pnpm check`(`nx affected -t lint typecheck test`)를 통과시킨다. 실패를 남긴 채 끝내지 않는다.
 - 경계 규칙(`@nx/enforce-module-boundaries`, `app-boundaries/no-restricted-paths`)을 끄거나 우회하지 않는다. 걸리면 코드 위치를 옮긴다.
 - 생성물(`apps/backend/openapi.json`, `packages/api-client/src/generated`)은 직접 고치지 않는다. 백엔드를 바꾼 뒤 `pnpm api:generate`로 다시 만들고 결과를 함께 커밋한다. Claude Code는 `.claude/settings.json`에서 편집이 막혀 있다.
+- 백엔드는 하나의 Nx 프로젝트 안에서 [사용자·관리자 API를 분리](docs/adr/0003-api-entrypoints.md)한다. 모바일 계약은 user-api에서만 생성한다.
 - 백엔드 업무 모듈은 [sample 구조](apps/backend/AGENTS.md)를 따른다. Drizzle 스키마를 바꾸면 `pnpm nx run backend:db-generate`로 SQL과 메타데이터를 생성하고 함께 커밋한다. [설계 결정](docs/adr/0002-backend-persistence.md)과 [배포 절차](docs/deployment.md)를 참고한다.
 - 새 앱·패키지는 Nx 생성기(`pnpm nx g ...`)로 만들고 `scope:*`, `type:*` 태그를 붙인다. 실제로 필요해지기 전에는 만들지 않는다.
 - 커밋·푸시할 때 git hook(lefthook)이 린트 자동 수정, 포맷, 문서 검사(커밋)와 affected 검사(푸시)를 실행한다. `--no-verify`로 건너뛰지 않는다.

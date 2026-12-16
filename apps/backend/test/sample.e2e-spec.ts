@@ -1,3 +1,4 @@
+import { userApi } from '../src/app/user-api.module';
 import type { INestApplication } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import {
@@ -19,7 +20,7 @@ it('DB가 설정되지 않으면 샘플 요청에 503을 반환한다', async ()
   const original = process.env;
   process.env = { ...original, PGPASSWORD: '', PGPASSWORD_FILE: '' };
   try {
-    const app = await createApp({ logger: false, includeSample: true });
+    const app = await createApp(userApi(true), { logger: false });
     try {
       await app.init();
       const http = request(app.getHttpServer());
@@ -45,7 +46,7 @@ describe('/api/samples', () => {
       ...postgresEnv(postgres),
       BUILD_REVISION: 'a'.repeat(40),
     };
-    app = await createApp({ logger: false, includeSample: true });
+    app = await createApp(userApi(true), { logger: false });
     await app.init();
     const db = testDatabase(app.get(Database));
     await db.migrate();

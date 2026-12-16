@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 image=${1:?Backend image required}
+service=${2:?API service required}
 scratch=$(mktemp -d)
 network=$(docker network create "couple-test-$$")
 cleanup() {
@@ -32,7 +33,8 @@ app=$(docker run -d "${connection[@]}" -v "$scratch/service-password:/run/secret
   -e PGPASSWORD_FILE=/run/secrets/service_password -e ENABLE_SAMPLE_API=true -p 127.0.0.1::3000 "$image")
 base="http://$(docker port "$app" 3000/tcp)/api"
 curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 "$base/ready" | jq -e '.status == "ok"'
-curl -fsS "$base/test" | jq -e --arg revision "${GITHUB_SHA:-local}" '.status == "ok" and .revision == $revision'
+curl -fsS -D "$scratch/headers" "$base/test" | jq -e --arg revision "${GITHUB_SHA:-local}" '.status == "ok" and .revision == $revision'
+tr -d '\r' < "$scratch/headers" | grep -Fxi "X-Couple-Service: $service"
 [[ $(curl -sS -o /dev/null -w '%{http_code}' --json '{"name":"CI sample"}' "$base/samples") == 404 ]]
 
 # 손상된 이력은 테스트용 DB에서만 재현한다.

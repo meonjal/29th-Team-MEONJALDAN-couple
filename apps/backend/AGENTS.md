@@ -8,7 +8,9 @@
 
 ```
 src/
-├── app/                     # 루트 모듈, 앱 생성(create-app.ts)
+├── user-api.ts              # 사용자 서버 진입점
+├── admin-api.ts             # 관리자 서버 진입점
+├── app/                     # 각 루트 모듈과 공통 API 설정
 ├── <domain>/
 │   ├── domain/              # 엔티티, 도메인 규칙. Nest·DB에 의존하지 않는다
 │   ├── application/         # Service, Tx, 공개 계약(index.ts)
@@ -39,6 +41,12 @@ src/
 - 조회와 쓰기는 PostgreSQL 연결 풀을 공유한다. QueryPort는 트랜잭션에 참여하지 않으므로 Tx에서 호출하지 않는다. DB 설정은 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 사용한다. 운영은 `PGPASSWORD_FILE`을 우선한다.
 - `pnpm nx run backend:lint-sql`은 Squawk로 `db/migrations/*.sql`을 검사한다. Drizzle 쿼리와 실제 스키마의 호환성은 `pnpm nx e2e backend`로 확인한다.
 
+## 실행 모듈
+
+- [UserApiModule](src/app/user-api.module.ts)과 [AdminApiModule](src/app/admin-api.module.ts)에 대상별 모듈과 컨트롤러를 등록한다. 양쪽이 공유하는 업무 모듈은 UseCase를 export하고 대상별 컨트롤러는 각 루트에서 조립한다.
+- [ApiCoreModule](src/app/api-core.module.ts)은 트랜잭션과 헬스 체크를 공유한다. 사용자 전용·관리자 전용 라우트는 여기에 등록하지 않는다.
+- `pnpm nx run backend:build-user-api`와 `pnpm nx run backend:build-admin-api`는 각각 `dist/user-api/main.js`와 `dist/admin-api/main.js`를 만든다. `backend:build`와 `backend:serve`는 user-api가 기본이다.
+
 ## 배포 이미지
 
 - 서버와 마이그레이션 실행기가 쓰는 외부 패키지는 루트와 앱의 dependencies에 같은 버전 범위로 선언한다. [Dockerfile](../../Dockerfile)은 CI에서 검증한 번들과 대상 플랫폼의 운영 의존성만 사용한다.
@@ -49,7 +57,7 @@ src/
 - 요청·응답 DTO에 `@ApiProperty`, 컨트롤러에 `@ApiOkResponse` 등을 빠짐없이 붙인다. 이것이 프론트 타입의 원본이다.
 - operationId는 메서드 이름이 된다 (`getHealth` → `useGetHealth`). 메서드 이름은 레포 전체에서 겹치지 않게 짓는다.
 - API를 바꾸면 `pnpm api:generate`를 실행하고 `openapi.json`과 생성물을 같이 커밋한다.
-- 로컬 Swagger: `pnpm nx serve backend` 후 `http://localhost:3000/docs`.
+- 각 서버의 Swagger는 [실행 안내](../../README.md)를 따른다. 모바일용 OpenAPI는 user-api에서만 생성한다.
 
 ## 테스트
 

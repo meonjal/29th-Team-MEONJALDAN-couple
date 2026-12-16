@@ -107,7 +107,7 @@
         ],
         "executor": "nx:run-commands",
         "options": {
-          "command": "node apps/backend/dist/main.js",
+          "command": "node apps/backend/dist/user-api/main.js",
           "env": {
             "OPENAPI_OUTPUT": "apps/backend/openapi.json"
           }
@@ -139,6 +139,60 @@
         "cache": false,
         "options": {
           "command": "squawk --assume-in-transaction --pg-version=17.0 apps/backend/db/migrations/*.sql"
+        }
+      },
+      "build-user-api": {
+        "executor": "nx:noop",
+        "dependsOn": [
+          "build"
+        ]
+      },
+      "build-admin-api": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/pnpm-lock.yaml"
+        ],
+        "outputs": [
+          "{projectRoot}/dist/admin-api"
+        ],
+        "options": {
+          "cwd": "apps/backend",
+          "env": {
+            "NODE_ENV": "production",
+            "COUPLE_BUILD_TARGET": "admin-api"
+          },
+          "command": "webpack-cli build"
+        }
+      },
+      "serve-user-api": {
+        "executor": "nx:run-commands",
+        "continuous": true,
+        "dependsOn": [
+          "build-user-api"
+        ],
+        "options": {
+          "command": "node apps/backend/dist/user-api/main.js",
+          "env": {
+            "PORT": "3000",
+            "NODE_ENV": "development"
+          }
+        }
+      },
+      "serve-admin-api": {
+        "executor": "nx:run-commands",
+        "continuous": true,
+        "dependsOn": [
+          "build-admin-api"
+        ],
+        "options": {
+          "command": "node apps/backend/dist/admin-api/main.js",
+          "env": {
+            "PORT": "3001",
+            "NODE_ENV": "development"
+          }
         }
       }
     },

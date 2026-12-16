@@ -3,6 +3,14 @@ name: Backend CD
 on:
   workflow_dispatch:
     inputs:
+      user_api:
+        description: user-api
+        type: boolean
+        default: true
+      admin_api:
+        description: admin-api
+        type: boolean
+        default: false
       ci_run_id:
         description: Successful main Backend CI run ID from the run summary
         type: string
@@ -22,14 +30,27 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Select backend modules
+        id: modules
+        env:
+          USER_API: ${{ inputs.user_api }}
+          ADMIN_API: ${{ inputs.admin_api }}
+        run: bash tools/scripts/select-backend-target.sh
+
       - id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ steps.modules.outputs.target }}
           CI_RUN_ID: ${{ inputs.ci_run_id }}
         run: bash tools/scripts/resolve-deployment-images.sh
 
   deploy:
     needs: resolve-image
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.resolve-image.outputs.images) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,7 +73,7 @@ jobs:
       - name: Migrate PostgreSQL and deploy verified backend over SSH
         shell: bash
         env:
-          IMAGE: ${{ fromJSON(needs.resolve-image.outputs.images)[0].image }}
+          IMAGE: ${{ matrix.image }}
           GHCR_TOKEN: ${{ github.token }}
           DEPLOY_HOST: ${{ vars.COUPLE_SSH_HOST }}
           SSH_KEY: ${{ secrets.COUPLE_SSH_KEY }}

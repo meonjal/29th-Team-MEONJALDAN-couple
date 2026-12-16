@@ -3,7 +3,8 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !apps/backend/package.json
-!apps/backend/dist/main.js
+!apps/backend/dist/user-api/main.js
+!apps/backend/dist/admin-api/main.js
 !apps/backend/db
 apps/backend/db/*
 !apps/backend/db/migrate.mjs

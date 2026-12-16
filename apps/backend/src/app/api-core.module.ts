@@ -4,7 +4,6 @@ import { TransactionalAdapterDrizzleOrm } from '@nestjs-cls/transactional-adapte
 import { ClsModule } from 'nestjs-cls';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { HealthModule } from '../health/health.module';
-import { SampleModule } from '../sample/sample.module';
 import { PersistenceModule } from './persistence.module';
 
 @Module({
@@ -24,8 +23,4 @@ import { PersistenceModule } from './persistence.module';
     HealthModule,
   ],
 })
-export class AppModule {
-  static register(includeSample: boolean) {
-    return { module: AppModule, imports: includeSample ? [SampleModule] : [] };
-  }
-}
+export class ApiCoreModule {}

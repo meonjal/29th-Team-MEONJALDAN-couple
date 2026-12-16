@@ -11,7 +11,12 @@ esac
 IFS= read -r IMAGE
 IFS= read -r actor
 IFS= read -r token
-[[ "$IMAGE" =~ ^ghcr\.io/meonjal/29th-team-meonjaldan-couple-backend@sha256:[a-f0-9]{64}$ ]] || exit 65
+[[ "$IMAGE" =~ ^ghcr\.io/meonjal/29th-team-meonjaldan-couple-(user-api|admin-api)@sha256:[a-f0-9]{64}$ ]] || exit 65
+export SERVICE="${BASH_REMATCH[1]}"
+case "$SERVICE" in
+  user-api) export API_PORT=8081 ;;
+  admin-api) export API_PORT=8082 ;;
+esac
 [[ "$actor" =~ ^[a-zA-Z0-9_-]+$ && -n "$token" ]] || exit 65
 exec </dev/null
 cd "$(dirname "$0")/../../infra"

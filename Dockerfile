@@ -9,7 +9,8 @@ WORKDIR /workspace
 COPY --from=production-deps /workspace/node_modules ./node_modules
 COPY --from=production-deps /workspace/apps/backend/node_modules ./apps/backend/node_modules
 WORKDIR /workspace/apps/backend
-COPY apps/backend/dist/main.js ./
+ARG API_TARGET=user-api
+COPY apps/backend/dist/${API_TARGET}/main.js ./
 COPY apps/backend/db ./db
 ARG BUILD_REVISION=local
 ENV NODE_ENV=production BUILD_REVISION=$BUILD_REVISION

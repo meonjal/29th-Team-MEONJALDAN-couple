@@ -2,6 +2,7 @@
 set -euo pipefail
 
 : "${IMAGE:?Set the published image reference}"
+: "${SERVICE:?Set the API service}"
 port=3000
 route=/api/health
 
@@ -39,4 +40,5 @@ while true; do
 done
 
 jq -e '(.data.status // .status) == "ok"' <<< "$body" > /dev/null
+curl -fsS --max-time 5 -o /dev/null -D - "http://$address$route" | tr -d '\r' | grep -Fxi "X-Couple-Service: $SERVICE"
 printf 'Published backend container responded successfully on %s.\n' "$route"
