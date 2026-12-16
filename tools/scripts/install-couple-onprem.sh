@@ -23,7 +23,7 @@ cp "$state_dir/service-password" "$install_dir/infra/service-password"
 chmod 444 "$install_dir/infra/service-password"
 cp "$state_dir/migration-password" "$install_dir/infra/migration-password"
 chmod 600 "$install_dir/infra/migration-password"
-for file in compose.onprem.yaml compose.deploy.yaml init-postgres.sh; do
+for file in compose.onprem.yaml init-postgres.sh; do
   if [[ -f "$install_dir/infra/$file" ]]; then chmod u+w "$install_dir/infra/$file"; fi
   cp "$root/infra/$file" "$install_dir/infra/$file"
 done
@@ -35,9 +35,21 @@ done
 for account in backend:couple_svc migration:couple_adm; do
   file=${account%%:*}
   user=${account#*:}
-  printf 'PGHOST=couple-onprem-postgres-1\nPGPORT=5432\nPGDATABASE=couple\nPGUSER=%s\n' "$user" > "$install_dir/infra/$file.env"
+  printf 'PGHOST=postgres\nPGPORT=5432\nPGDATABASE=couple\nPGUSER=%s\n' "$user" > "$install_dir/infra/$file.env"
 done
-docker --context desktop-linux compose -f "$install_dir/infra/compose.onprem.yaml" up -d --wait --wait-timeout 120
+# Keep the existing physical resources when the Compose project name changes.
+docker --context desktop-linux volume create couple-onprem_couple-data > /dev/null
+if ! docker --context desktop-linux network inspect couple-onprem > /dev/null 2>&1; then
+  docker --context desktop-linux network create couple-onprem > /dev/null
+fi
+: > "$install_dir/infra/.env"
+for service in user-api admin-api; do
+  if [[ -s "$install_dir/infra/$service.image" ]]; then
+    case "$service" in user-api) key=USER_API_IMAGE ;; admin-api) key=ADMIN_API_IMAGE ;; esac
+    printf '%s=%s\n' "$key" "$(cat "$install_dir/infra/$service.image")" >> "$install_dir/infra/.env"
+  fi
+done
+docker --context desktop-linux compose -f "$install_dir/infra/compose.onprem.yaml" up -d --wait --wait-timeout 120 postgres
 # Also repairs an interrupted first initialization without deleting existing data.
 docker --context desktop-linux compose -f "$install_dir/infra/compose.onprem.yaml" exec -T --user postgres postgres \
   bash < "$install_dir/infra/init-postgres.sh"

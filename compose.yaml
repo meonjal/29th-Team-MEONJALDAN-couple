@@ -1,4 +1,4 @@
-name: couple
+name: couple-dev
 services:
   postgres:
     image: postgres:17-alpine

@@ -8,11 +8,13 @@ cosmetic과 동일하게 Docker Desktop ARM64, PostgreSQL 17, 검증된 GHCR 이
 
 | 서비스        | 맥 내부 주소              | Compose 프로젝트 |
 | ------------- | ------------------------- | ---------------- |
-| user-api      | http://127.0.0.1:8083/api | couple-user-api  |
-| admin-api     | http://127.0.0.1:8084/api | couple-admin-api |
-| PostgreSQL 17 | 127.0.0.1:5433, DB couple | couple-onprem    |
+| user-api      | http://127.0.0.1:8083/api | couple           |
+| admin-api     | http://127.0.0.1:8084/api | couple           |
+| PostgreSQL 17 | 127.0.0.1:5433, DB couple | couple           |
 
-DB 영속 볼륨은 `couple-onprem_couple-data`, 네트워크는 `couple-onprem`이다. cosmetic의 8081·8082·5432와 겹치지 않는다. 루트의 개발용 [compose.yaml](../compose.yaml)도 5433을 사용하므로 이 운영 DB와 동시에 실행하지 않는다.
+Docker Desktop에서는 `couple` 그룹 하나에 `admin-api`, `user-api`, `postgres`가 표시된다. [Compose 파일](../infra/compose.onprem.yaml) 하나로 관리하며, 마이그레이션은 `migration` 프로필의 임시 컨테이너를 `--rm`으로 실행한다.
+
+DB 영속 볼륨은 기존 `couple-onprem_couple-data`, 네트워크는 `couple-onprem`을 외부 리소스로 그대로 재사용한다. Compose 그룹을 삭제하거나 다시 만들어도 DB 볼륨은 자동 삭제되지 않는다. cosmetic의 8081·8082·5432와 겹치지 않는다. 루트의 개발용 [compose.yaml](../compose.yaml)은 별도 프로젝트 `couple-dev`를 사용한다. 개발 DB도 5433을 사용하므로 이 운영 DB와 동시에 실행하지 않는다.
 
 ## 최초 준비와 설정 갱신
 
@@ -22,11 +24,17 @@ Docker Desktop이 실행 중인 맥에서 저장소 루트의 다음 명령을 �
 bash tools/scripts/install-couple-onprem.sh
 ```
 
-[설치기](../tools/scripts/install-couple-onprem.sh)는 `~/.local/share/couple-onprem`에 Compose와 신뢰하는 배포 스크립트를 복사하고, `~/.config/couple-onprem`에 임의의 DB 비밀번호를 생성한다. 재실행 시 비밀번호와 DB 볼륨을 보존한다. 변경한 운영 스크립트는 검토 후 이 명령으로 다시 설치한다. 기존 DB 비밀번호 회전은 별도 SQL 작업과 파일 갱신이 필요하다.
+[설치기](../tools/scripts/install-couple-onprem.sh)는 `~/.local/share/couple-onprem`에 Compose와 신뢰하는 배포 스크립트를 복사하고, `~/.config/couple-onprem`에 임의의 DB 비밀번호를 생성한다. 재실행 시 비밀번호와 DB 볼륨을 보존한다. 변경한 운영 스크립트는 검토 후 이 명령으로 다시 설치한다. 기존 DB 비밀번호 회전은 별도 SQL 작업과 파일 갱신이 필요하다. DB 접속 호스트는 Compose 서비스 이름인 `postgres`이다. 두 API 이미지 참조는 설치 경로의 `.env`에 기록하여 그룹 전체를 함께 시작할 수 있다.
 
 앱 계정 `couple_svc`에는 public 스키마의 DML·시퀀스 권한만 부여한다. 초기화와 마이그레이션 계정 `couple_adm`의 비밀번호는 앱에 마운트하지 않는다. 런타임 비밀번호 파일은 node 사용자(UID 1000)가 읽을 수 있도록 444로 복사하며 부모 디렉터리는 700이다. Docker Compose 파일을 일반 출력할 때 비밀 값을 노출하지 않는다.
 
 전용 repository runner `couple-deploy-mac`은 `self-hosted`, `macOS`, `ARM64`, `couple-deploy` 레이블을 사용한다. GitHub 공식 ARM64 runner를 체크섬 확인 후 `~/actions-runner/couple-deploy`에 설치하고 해당 저장소에 등록한다. `./svc.sh install`과 `./svc.sh start`로 macOS 사용자 로그인 시 자동 실행한다. runner를 다른 저장소나 PR 검증에 사용하지 않는다. production 환경의 배포 브랜치는 main만 허용한다. Docker Desktop도 사용자 로그인 후 실행되어 있어야 한다.
+
+기존 `couple-onprem`, `couple-user-api`, `couple-admin-api` 프로젝트에서 이전할 때는 DB를 먼저 백업한다. 기존 API·DB 컨테이너만 제거하고 볼륨과 네트워크는 남긴 뒤 설치기를 실행한다. 기존 `infra/user-api.image`, `infra/admin-api.image` 파일을 유지하면 `.env`에 같은 이미지가 설정된다. 다음 명령으로 두 API를 시작한다.
+
+```sh
+docker --context desktop-linux compose -f "$HOME/.local/share/couple-onprem/infra/compose.onprem.yaml" up -d --no-deps --no-build --pull never --wait user-api admin-api
+```
 
 ## main 머지 후 자동 배포
 

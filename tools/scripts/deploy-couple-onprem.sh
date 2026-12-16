@@ -30,8 +30,16 @@ printf '{"auths":{"ghcr.io":{}}}\n' > "$scratch/config.json"
 printf '%s' "$GHCR_TOKEN" | "${pull_cli[@]}" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 unset GHCR_TOKEN
 "${pull_cli[@]}" pull "$IMAGE"
-compose=("${docker_cli[@]}" compose -f compose.deploy.yaml)
-previous_container=$("${compose[@]}" ps --all --quiet backend)
+compose=("${docker_cli[@]}" compose -f compose.onprem.yaml)
+set_image() {
+  export IMAGE="$1"
+  case "$SERVICE" in
+    user-api) export USER_API_IMAGE="$IMAGE" ;;
+    admin-api) export ADMIN_API_IMAGE="$IMAGE" ;;
+  esac
+}
+set_image "$IMAGE"
+previous_container=$("${compose[@]}" ps --all --quiet "$SERVICE")
 previous_image=''
 if [[ -n "$previous_container" ]]; then
   previous_id=$("${docker_cli[@]}" inspect --format '{{.Image}}' "$previous_container")
@@ -48,18 +56,26 @@ verify() {
     jq -e '.status == "ok" and (.revision | length > 0)'
 }
 start() {
-  "${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 90 backend
+  "${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 90 "$SERVICE"
 }
 if start && verify; then
   printf '%s\n' "$IMAGE" > "$SERVICE.image"
+  # Persist both image references so the whole Docker Desktop group can be started together.
+  for service in user-api admin-api; do
+    if [[ -s "$service.image" ]]; then
+      case "$service" in user-api) key=USER_API_IMAGE ;; admin-api) key=ADMIN_API_IMAGE ;; esac
+      printf '%s=%s\n' "$key" "$(cat "$service.image")"
+    fi
+  done > "$scratch/compose.env"
+  mv "$scratch/compose.env" .env
   printf 'Deployed %s on 127.0.0.1:%s\n' "$SERVICE" "$API_PORT"
   exit 0
 fi
 if [[ -n "$previous_image" ]]; then
-  export IMAGE="$previous_image"
+  set_image "$previous_image"
   echo 'Deployment failed; restoring the previous API image. Database changes remain applied.' >&2
   start && verify || echo 'Rollback health check failed; inspect Docker Desktop.' >&2
 else
-  "${compose[@]}" rm -sf backend
+  "${compose[@]}" rm -sf "$SERVICE"
 fi
 exit 1
