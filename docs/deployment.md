@@ -1,24 +1,56 @@
 # GitHub Actions와 배포
 
-PR과 main push에서는 기존 CI가 문서, 포맷, 생성물, SQL, Nx affected와 E2E를 검사한다. Frontend CI는 수동으로 Expo 번들과 모바일·API 클라이언트를 검증한다. 이 저장소에는 Vercel 배포 대상이 없다.
+PR과 main push에서는 CI가 문서, 포맷, 생성물, SQL, Nx affected와 E2E를 검사한다. Frontend CI는 수동으로 Expo 번들과 모바일·API 클라이언트를 검증한다. 이 저장소에는 Vercel 배포 대상이 없다.
+
+## 맥 전용 인프라
+
+cosmetic과 동일하게 Docker Desktop ARM64, PostgreSQL 17, 검증된 GHCR 이미지와 GitHub Actions를 사용한다. couple의 컨테이너, 네트워크, 볼륨, DB 계정과 비밀번호는 독립적이다. 현재 외부 도메인과 Tunnel은 구성하지 않는다.
+
+| 서비스        | 맥 내부 주소              | Compose 프로젝트 |
+| ------------- | ------------------------- | ---------------- |
+| user-api      | http://127.0.0.1:8083/api | couple-user-api  |
+| admin-api     | http://127.0.0.1:8084/api | couple-admin-api |
+| PostgreSQL 17 | 127.0.0.1:5433, DB couple | couple-onprem    |
+
+DB 영속 볼륨은 `couple-onprem_couple-data`, 네트워크는 `couple-onprem`이다. cosmetic의 8081·8082·5432와 겹치지 않는다. 루트의 개발용 [compose.yaml](../compose.yaml)도 5433을 사용하므로 이 운영 DB와 동시에 실행하지 않는다.
+
+## 최초 준비와 설정 갱신
+
+Docker Desktop이 실행 중인 맥에서 저장소 루트의 다음 명령을 실행한다.
+
+```sh
+bash tools/scripts/install-couple-onprem.sh
+```
+
+[설치기](../tools/scripts/install-couple-onprem.sh)는 `~/.local/share/couple-onprem`에 Compose와 신뢰하는 배포 스크립트를 복사하고, `~/.config/couple-onprem`에 임의의 DB 비밀번호를 생성한다. 재실행 시 비밀번호와 DB 볼륨을 보존한다. 변경한 운영 스크립트는 검토 후 이 명령으로 다시 설치한다. 기존 DB 비밀번호 회전은 별도 SQL 작업과 파일 갱신이 필요하다.
+
+앱 계정 `couple_svc`에는 public 스키마의 DML·시퀀스 권한만 부여한다. 초기화와 마이그레이션 계정 `couple_adm`의 비밀번호는 앱에 마운트하지 않는다. 런타임 비밀번호 파일은 node 사용자(UID 1000)가 읽을 수 있도록 444로 복사하며 부모 디렉터리는 700이다. Docker Compose 파일을 일반 출력할 때 비밀 값을 노출하지 않는다.
+
+전용 repository runner `couple-deploy-mac`은 `self-hosted`, `macOS`, `ARM64`, `couple-deploy` 레이블을 사용한다. GitHub 공식 ARM64 runner를 체크섬 확인 후 `~/actions-runner/couple-deploy`에 설치하고 해당 저장소에 등록한다. `./svc.sh install`과 `./svc.sh start`로 macOS 사용자 로그인 시 자동 실행한다. runner를 다른 저장소나 PR 검증에 사용하지 않는다. production 환경의 배포 브랜치는 main만 허용한다. Docker Desktop도 사용자 로그인 후 실행되어 있어야 한다.
 
 ## 백엔드 배포 순서
 
 1. main에서 Backend CI의 `user-api`, `admin-api` 중 하나 이상을 선택한다. PostgreSQL 17에서 마이그레이션 재실행, 이력 불일치 거부, DB 준비 상태와 배포 커밋을 확인한다. sample 등록·조회는 E2E에서 검증하며 운영 이미지에서는 404를 확인한다. 검증된 번들로 ARM64 이미지를 GHCR에 게시하고 헬스 체크 후 다이제스트를 아티팩트에 기록한다.
 2. main에서 Backend CD로 배포할 API를 선택하고 위 실행의 ID를 `ci_run_id`에 입력한다. 성공한 같은 저장소의 main Backend CI인지, 선택한 모든 API의 커밋과 이미지 경로가 일치하는지 검사한다. CI에서 생성하지 않은 API를 선택하면 배포가 시작되지 않는다.
-3. 두 API를 선택하면 순차 배포한다. SSH 수신기가 이미지 이름에서 대상을 확인하고 각 이미지로 DB 마이그레이션을 먼저 실행한다. 성공하면 API 컨테이너를 교체하고 `/api/ready`가 성공할 때까지 기다린다. 이전 CI 실행 ID로 재배포할 때도 DB 이력이 이미지와 일치해야 한다. 적용된 SQL의 해시가 다르거나 DB에 더 많은 마이그레이션이 있으면 교체 전에 중단한다. DB 변경은 자동으로 되돌리지 않는다.
+3. 전용 맥 runner는 소스 체크아웃 없이 [설치된 배포기](../tools/scripts/deploy-couple-onprem.sh)에 불변 이미지 참조와 일회성 GHCR 토큰만 전달한다. SSH나 Tailscale 시크릿은 필요하지 않다. 두 API를 선택하면 순차 배포하고 로컬 잠금으로 수동 배포와의 충돌도 막는다.
+4. 이미지를 내려받고 DB 마이그레이션을 먼저 실행한다. 실패하면 기존 API를 교체하지 않는다. 성공하면 API를 교체하고 `/api/ready`, `X-Couple-Service`, `/api/test`를 확인한다. 교체 실패 시 이전 API 이미지로 복구하고 실패 상태를 보고한다. DB 변경은 자동으로 되돌리지 않는다. 이전 CI 실행으로 재배포할 때도 DB 이력이 이미지와 일치해야 한다.
 
-## 최초 준비
+배포한 이미지 다이제스트는 설치 경로의 `infra/user-api.image`, `infra/admin-api.image`에 저장한다. 각 포트의 `/api/test`에서 실제 커밋을 확인한다. 강제 종료로 `.deploy-lock`이 남으면 배포 프로세스가 없는지 확인한 뒤 설치 경로의 잠금 디렉터리를 제거한다.
 
-- ARM64 서버에 Docker Compose와 접근 가능한 PostgreSQL 17을 준비한다. 서버에 [수신 스크립트](../tools/scripts/receive-couple-ssh.sh)와 [배포 Compose](../infra/compose.deploy.yaml)를 저장소와 같은 상대 경로로 설치한다. 호스트의 기본 Docker 엔진을 사용한다.
-- 서버의 `infra/backend.env`와 `infra/migration.env`에 같은 `PGHOST`, `PGPORT`, `PGDATABASE`를 지정하고, `PGUSER`에는 각각 앱 계정과 DDL 권한이 있는 마이그레이션 계정을 넣는다. 앱 계정에는 필요한 테이블 읽기·쓰기 권한을 부여한다.
-- 각 비밀번호를 서버의 `infra/service-password`와 `infra/migration-password`에 한 줄씩 저장한다. 앱 비밀번호는 Compose secret으로 마운트하므로 컨테이너의 node 사용자(UID 1000)가 읽을 수 있어야 한다. 마이그레이션 비밀번호는 SSH 수신기만 읽고 표준 입력으로 전달한다. 파일은 저장소에 커밋하지 않는다.
-- 수신기는 user-api를 `couple-user-api` 프로젝트의 `127.0.0.1:8081`에, admin-api를 `couple-admin-api` 프로젝트의 `127.0.0.1:8082`에 배포한다. 각 포트의 `/api/test`에서 커밋과 `X-Couple-Service`를 확인한다. 외부 라우팅은 분리하고 관리자 API의 접근 범위를 제한한다.
-- 전용 공개 키에 `restrict,command="/절대경로/tools/scripts/receive-couple-ssh.sh"`를 붙여 서버의 authorized_keys에 등록한다. GitHub Actions의 `COUPLE_SSH_KEY` 시크릿과 일치해야 한다. 변수 `COUPLE_SSH_HOST`에는 user@host를, `COUPLE_SSH_KNOWN_HOSTS`에는 검증한 호스트 키 행을 넣는다. production 환경은 main으로 제한한다.
-- Tailscale 사용 시 변수 `TS_OAUTH_CLIENT_ID`, 시크릿 `TS_OAUTH_SECRET`과 `tag:couple-ci`의 SSH 접근을 설정한다.
+## 상태 확인과 운영
+
+```sh
+docker --context desktop-linux ps --filter name=couple
+curl -fsS http://127.0.0.1:8083/api/test
+curl -fsS http://127.0.0.1:8084/api/test
+docker --context desktop-linux compose -f "$HOME/.local/share/couple-onprem/infra/compose.onprem.yaml" logs --tail 100 postgres
+```
+
+컨테이너는 `unless-stopped` 정책으로 Docker 엔진 재시작 시 복구한다. DB 볼륨은 `down -v`로 삭제하지 않는다. PostgreSQL 백업은 별도 안전한 위치로 `pg_dump`를 저장하고 복원 절차를 확인한다. 기존 [SSH 수신기](../tools/scripts/receive-couple-ssh.sh)는 동일한 배포기를 호출하는 호환 경로이며 현재 파이프라인에서 사용하지 않는다.
 
 ## 로컬 이미지 검증
 
 ```sh
-TARGET=all bash tools/scripts/verify-api-images.sh  # user-api 또는 admin-api만 지정해도 된다
+TARGET=all bash tools/scripts/verify-api-images.sh
+bash tools/scripts/test-couple-onprem.sh
 ```

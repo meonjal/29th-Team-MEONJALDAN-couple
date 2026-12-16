@@ -3,10 +3,12 @@ services:
   migrate:
     image: ${IMAGE:?Set IMAGE}
     env_file: migration.env
+    networks: [database]
     command: ['node', 'db/migrate.mjs']
   backend:
     image: ${IMAGE:?Set IMAGE}
     env_file: backend.env
+    networks: [database]
     environment:
       PGPASSWORD_FILE: /run/secrets/service_password
     secrets:
@@ -27,3 +29,8 @@ services:
 secrets:
   service_password:
     file: ./service-password
+
+networks:
+  database:
+    external: true
+    name: couple-onprem

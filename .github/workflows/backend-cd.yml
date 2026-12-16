@@ -51,7 +51,7 @@ jobs:
       max-parallel: 1
       matrix:
         include: ${{ fromJSON(needs.resolve-image.outputs.images) }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, couple-deploy]
     permissions:
       contents: read
       packages: read
@@ -61,21 +61,10 @@ jobs:
     environment: production
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - if: vars.TS_OAUTH_CLIENT_ID != ''
-        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
-        with:
-          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:couple-ci
-      - name: Migrate PostgreSQL and deploy verified backend over SSH
+      # This runner only receives immutable image references. It does not check out PR code.
+      - name: Migrate PostgreSQL and deploy verified backend on the Mac
         shell: bash
         env:
           IMAGE: ${{ matrix.image }}
           GHCR_TOKEN: ${{ github.token }}
-          DEPLOY_HOST: ${{ vars.COUPLE_SSH_HOST }}
-          SSH_KEY: ${{ secrets.COUPLE_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.COUPLE_SSH_KNOWN_HOSTS }}
-        run: bash tools/scripts/deploy-via-ssh.sh
+        run: bash "$HOME/.local/share/couple-onprem/tools/scripts/deploy-couple-onprem.sh"
