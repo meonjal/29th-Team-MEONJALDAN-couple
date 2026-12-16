@@ -1,0 +1,77 @@
+name: Backend CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      user_api:
+        description: user-api
+        type: boolean
+        default: true
+      admin_api:
+        description: admin-api
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    outputs:
+      target: ${{ steps.modules.outputs.target }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Select backend modules
+        id: modules
+        env:
+          USER_API: ${{ inputs.user_api }}
+          ADMIN_API: ${{ inputs.admin_api }}
+        run: bash tools/scripts/select-backend-target.sh
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: bash tools/scripts/test-select-backend-target.sh
+      - run: bash tools/scripts/test-deployment.sh
+      - run: pnpm nx run backend:db-check
+      - run: pnpm nx run backend:lint-sql
+      - name: Check for missing migrations
+        run: |
+          pnpm nx run backend:db-generate
+          test -z "$(git status --porcelain -- apps/backend/db/migrations)"
+      - run: pnpm api:generate
+      - run: pnpm api:check
+      - run: pnpm docs:check
+      - run: test -z "$(git status --porcelain -- apps/backend/openapi.json packages/api-client/src/generated)"
+      - run: pnpm nx run-many -t lint typecheck test build -p backend api-client
+      - run: pnpm nx e2e backend
+      - name: Verify selected API images
+        env:
+          TARGET: ${{ steps.modules.outputs.target }}
+        run: bash tools/scripts/verify-api-images.sh
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-dist-${{ github.sha }}
+          path: verified-dist/
+          overwrite: true
+          if-no-files-found: error
+
+  publish-backend:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      target: ${{ needs.verify.outputs.target }}

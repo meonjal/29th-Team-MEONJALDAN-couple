@@ -1,0 +1,29 @@
+name: couple-${SERVICE:?Set SERVICE}
+services:
+  migrate:
+    image: ${IMAGE:?Set IMAGE}
+    env_file: migration.env
+    command: ['node', 'db/migrate.mjs']
+  backend:
+    image: ${IMAGE:?Set IMAGE}
+    env_file: backend.env
+    environment:
+      PGPASSWORD_FILE: /run/secrets/service_password
+    secrets:
+      - service_password
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${API_PORT:?Set API_PORT}:3000'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/ready').then(r => process.exit(r.ok && r.headers.get('x-couple-service') === '${SERVICE}' ? 0 : 1))"
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+secrets:
+  service_password:
+    file: ./service-password

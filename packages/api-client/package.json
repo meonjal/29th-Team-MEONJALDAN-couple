@@ -34,12 +34,7 @@
             "target": "openapi"
           }
         ],
-        "cache": true,
-        "inputs": [
-          "{workspaceRoot}/apps/backend/openapi.json",
-          "{projectRoot}/orval.config.ts",
-          "{projectRoot}/src/lib/**/*"
-        ],
+        "cache": false,
         "outputs": [
           "{projectRoot}/src/generated"
         ],

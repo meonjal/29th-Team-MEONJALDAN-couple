@@ -1,6 +1,6 @@
 # couple
 
-Nx + pnpm 모노레포. 구조와 결정 배경은 [docs/adr/0001-repo-structure.md](docs/adr/0001-repo-structure.md), 작업 규칙은 [AGENTS.md](AGENTS.md)를 본다.
+커플을 위한 Expo 모바일 앱과 사용자·관리자용 NestJS API를 한 저장소에서 개발한다. 구조와 결정 배경은 [docs/adr/0001-repo-structure.md](docs/adr/0001-repo-structure.md), 작업 규칙은 [AGENTS.md](AGENTS.md)를 본다.
 
 ## 시작하기
 
@@ -12,18 +12,26 @@ pnpm install
 
 ## 실행
 
-| 명령                    | 내용                                                                   |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `pnpm nx serve backend` | API 서버 http://localhost:3000/api, Swagger http://localhost:3000/docs |
-| `pnpm nx start mobile`  | Expo 개발 서버                                                         |
+| 명령                                  | 내용                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `pnpm nx run backend:serve-user-api`  | 사용자 API http://localhost:3000/api, Swagger http://localhost:3000/docs |
+| `pnpm nx run backend:serve-admin-api` | 관리자 API http://localhost:3001/api, Swagger http://localhost:3001/docs |
+| `pnpm nx start mobile`                | Expo 개발 서버                                                           |
+
+두 API 명령은 별도 터미널에서 동시에 실행할 수 있다. 기존 `pnpm nx serve backend`는 사용자 API를 실행한다. 관리자 API에는 공통 상태 확인 경로만 등록되어 있다. 두 서버의 응답은 `X-Couple-Service` 헤더로 구분한다.
 
 ## 검증
 
-| 명령                | 내용                                  |
-| ------------------- | ------------------------------------- |
-| `pnpm check`        | 바뀐 프로젝트의 lint, typecheck, test |
-| `pnpm e2e`          | 백엔드 E2E                            |
-| `pnpm format`       | Prettier 적용                         |
-| `pnpm docs:check`   | 문서 링크·구성 표 검사                |
-| `pnpm api:generate` | 백엔드 OpenAPI → api-client 재생성    |
-| `pnpm graph`        | 프로젝트 의존 관계 보기               |
+| 명령                | 내용                                       |
+| ------------------- | ------------------------------------------ |
+| `pnpm check`        | 바뀐 프로젝트의 lint, typecheck, test      |
+| `pnpm e2e`          | 백엔드 E2E                                 |
+| `pnpm format`       | Prettier 적용                              |
+| `pnpm docs:check`   | 문서 링크·구성 표 검사                     |
+| `pnpm api:generate` | user-api OpenAPI → api-client 재생성       |
+| `pnpm api:check`    | 사용자·관리자 API의 요청 및 응답 예시 검사 |
+| `pnpm graph`        | 프로젝트 의존 관계 보기                    |
+
+## 개발 문서
+
+[로컬 DB와 sample 실행](apps/backend/docs/setup.md) · [API 규약](docs/api-conventions.md) · [배포](docs/deployment.md) · [전체 문서](docs/README.md)

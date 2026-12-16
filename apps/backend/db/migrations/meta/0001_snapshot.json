@@ -1,0 +1,53 @@
+{
+  "id": "e3910a3e-0ba8-4471-bb3f-ded3dab5556a",
+  "prevId": "f92d2690-5666-41ef-ab63-be7f11598546",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.samples": {
+      "name": "samples",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "samples_name_check": {
+          "name": "samples_name_check",
+          "value": "length(\"samples\".\"name\") <= 100"
+        },
+        "samples_name_check1": {
+          "name": "samples_name_check1",
+          "value": "length(trim(\"samples\".\"name\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -7,4 +7,5 @@
 - `src/generated/`는 직접 고치지 않는다. `pnpm api:generate`로 다시 만든다.
 - 손으로 쓰는 코드는 `src/lib/`뿐이다. `http.ts`는 모든 요청이 거치는 fetch 래퍼다. 인증 헤더·공통 에러 처리는 여기에 둔다.
 - 진입점: `@couple/api-client` (앱 코드), `@couple/api-client/mocks` (테스트 전용 MSW 핸들러).
+- 같은 실행에서 갱신된 OpenAPI를 읽도록 `api-client:generate`는 캐시하지 않는다.
 - 생성 설정: [orval.config.ts](orval.config.ts)
