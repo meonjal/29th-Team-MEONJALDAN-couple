@@ -22,7 +22,10 @@ import { PersistenceModule } from './persistence.module';
       ],
     }),
     HealthModule,
-    SampleModule,
   ],
 })
-export class AppModule {}
+export class AppModule {
+  static register(includeSample: boolean) {
+    return { module: AppModule, imports: includeSample ? [SampleModule] : [] };
+  }
+}

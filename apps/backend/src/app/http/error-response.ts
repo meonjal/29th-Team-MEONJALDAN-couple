@@ -8,7 +8,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STATUS_CODES, type ServerResponse } from 'node:http';
 
 export class ApiErrorDetail {
-  @ApiProperty({ type: String, example: 'SAMPLE_NOT_FOUND' }) code!: string;
+  @ApiProperty({ type: String, example: 'DATABASE_UNAVAILABLE' }) code!: string;
   @ApiProperty({ type: String }) message!: string;
   @ApiPropertyOptional({
     type: 'object',

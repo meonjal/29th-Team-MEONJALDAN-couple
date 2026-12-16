@@ -33,12 +33,12 @@ jobs:
       - run: test -z "$(git status --porcelain -- apps/backend/openapi.json packages/api-client/src/generated)"
       - run: pnpm nx run-many -t lint typecheck test build -p backend api-client
       - run: pnpm nx e2e backend
-      - run: docker build -t couple-backend:ci .
+      - run: docker build --build-arg "BUILD_REVISION=$GITHUB_SHA" -t couple-backend:ci .
       - run: bash tools/scripts/test-backend-image.sh couple-backend:ci
       - if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: backend-bundle
+          name: backend-bundle-${{ github.sha }}
           path: apps/backend/dist/main.js
           overwrite: true
           if-no-files-found: error

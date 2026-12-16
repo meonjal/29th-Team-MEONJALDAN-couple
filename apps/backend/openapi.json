@@ -22,104 +22,23 @@
         ]
       }
     },
-    "/api/samples": {
-      "post": {
-        "operationId": "registerSample",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterSampleRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RegisterSampleApiResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "DB 미설정",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "sample"
-        ]
-      }
-    },
-    "/api/samples/{id}": {
+    "/api/test": {
       "get": {
-        "operationId": "getSample",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "getDeploymentStatus",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetSampleApiResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "샘플 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
+                  "$ref": "#/components/schemas/DeploymentResponseDto"
                 }
               }
             }
           },
           "503": {
-            "description": "DB 미설정",
+            "description": "DB 연결 불가",
             "content": {
               "application/json": {
                 "schema": {
@@ -130,7 +49,38 @@
           }
         },
         "tags": [
-          "sample"
+          "health"
+        ]
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DB 연결 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "health"
         ]
       }
     }
@@ -157,12 +107,29 @@
           "status"
         ]
       },
+      "DeploymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "revision": {
+            "type": "string",
+            "description": "Git commit of the deployed backend image or local"
+          }
+        },
+        "required": [
+          "status",
+          "revision"
+        ]
+      },
       "ApiErrorDetail": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
-            "example": "SAMPLE_NOT_FOUND"
+            "example": "DATABASE_UNAVAILABLE"
           },
           "message": {
             "type": "string"
@@ -191,70 +158,6 @@
         },
         "required": [
           "error"
-        ]
-      },
-      "RegisterSampleRequest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "첫 데이트",
-            "description": "앞뒤 공백 제거 후 1~100자"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "RegisterSampleResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      },
-      "RegisterSampleApiResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/RegisterSampleResponse"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "GetSampleResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "example": "첫 데이트"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "GetSampleApiResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/GetSampleResponse"
-          }
-        },
-        "required": [
-          "data"
         ]
       }
     }

@@ -6,7 +6,7 @@ import {
 } from '@testcontainers/postgresql';
 import request from 'supertest';
 import { Database } from '../src/app/persistence.module';
-import { testDatabase } from './test-database';
+import { postgresEnv, testDatabase } from './test-database';
 import { createApp } from '../src/app/create-app';
 import {
   RegisterSampleCommand,
@@ -16,50 +16,56 @@ import {
 } from '../src/sample/application';
 
 it('DB가 설정되지 않으면 샘플 요청에 503을 반환한다', async () => {
-  const url = process.env.DATABASE_URL;
-  delete process.env.DATABASE_URL;
+  const original = process.env;
+  process.env = { ...original, PGPASSWORD: '', PGPASSWORD_FILE: '' };
   try {
-    const app = await createApp({ logger: false });
+    const app = await createApp({ logger: false, includeSample: true });
     try {
       await app.init();
-      await request(app.getHttpServer())
-        .post('/api/samples')
-        .send({ name: '첫 데이트' })
-        .expect(503);
+      const http = request(app.getHttpServer());
+      await http.get('/api/ready').expect(503);
+      await http.post('/api/samples').send({ name: '첫 데이트' }).expect(503);
     } finally {
       await app.close();
     }
   } finally {
-    if (url !== undefined) process.env.DATABASE_URL = url;
+    process.env = original;
   }
 });
 
 describe('/api/samples', () => {
   let app: INestApplication;
   let postgres: StartedPostgreSqlContainer;
-  const originalUrl = process.env.DATABASE_URL;
-  const originalReadUrl = process.env.READ_DATABASE_URL;
+  const original = process.env;
 
   beforeAll(async () => {
     postgres = await new PostgreSqlContainer('postgres:17-alpine').start();
-    process.env.DATABASE_URL = postgres.getConnectionUri();
-    process.env.READ_DATABASE_URL = postgres.getConnectionUri();
-    app = await createApp({ logger: false });
+    process.env = {
+      ...original,
+      ...postgresEnv(postgres),
+      BUILD_REVISION: 'a'.repeat(40),
+    };
+    app = await createApp({ logger: false, includeSample: true });
     await app.init();
     const db = testDatabase(app.get(Database));
     await db.migrate();
   }, 120000);
 
   afterAll(async () => {
-    if (originalUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = originalUrl;
-    if (originalReadUrl === undefined) delete process.env.READ_DATABASE_URL;
-    else process.env.READ_DATABASE_URL = originalReadUrl;
+    process.env = original;
     await app?.close();
     await postgres?.stop();
   }, 30000);
 
-  it('URL 기반 연결과 마이그레이션 재실행을 검증한다', async () => {
+  it('실제 DB 연결과 배포 커밋을 확인한다', async () => {
+    const http = request(app.getHttpServer());
+    await http.get('/api/ready').expect(200, { status: 'ok' });
+    await http
+      .get('/api/test')
+      .expect(200, { status: 'ok', revision: 'a'.repeat(40) });
+  });
+
+  it('마이그레이션을 다시 실행해도 데이터가 유지된다', async () => {
     const db = testDatabase(app.get(Database));
     const before = await db.query('SELECT id FROM samples ORDER BY id');
     await db.migrate();

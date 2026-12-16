@@ -15,9 +15,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: backend-bundle
+          name: backend-bundle-${{ github.sha }}
           path: apps/backend/dist
       - id: image
         shell: bash
@@ -39,6 +39,7 @@ jobs:
           context: .
           target: backend
           platforms: linux/arm64
+          build-args: BUILD_REVISION=${{ github.sha }}
           push: true
           tags: ${{ steps.image.outputs.name }}:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

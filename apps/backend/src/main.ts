@@ -20,7 +20,11 @@ async function writeOpenApi(outputPath: string) {
 }
 
 async function bootstrap() {
-  const app = await createApp();
+  const app = await createApp({
+    includeSample:
+      process.env.NODE_ENV === 'development' &&
+      process.env.ENABLE_SAMPLE_API === 'true',
+  });
   SwaggerModule.setup('docs', app, createOpenApiDocument(app));
 
   const port = process.env.PORT || 3000;

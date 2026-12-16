@@ -35,9 +35,9 @@ Docker와 PostgreSQL 17을 사용한다. 아래 명령은 로컬 개발용이다
 ```sh
 export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
 docker compose up -d --wait postgres
-export DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/couple"
-MIGRATION_DATABASE_URL="$DATABASE_URL" pnpm nx run backend:db-migrate
-pnpm nx serve backend
+export PGHOST=127.0.0.1 PGPORT=5433 PGDATABASE=couple PGUSER=postgres PGPASSWORD="$POSTGRES_PASSWORD"
+MIGRATION_DATABASE_URL="postgresql://postgres:${PGPASSWORD}@127.0.0.1:5433/couple" pnpm nx run backend:db-migrate
+NODE_ENV=development ENABLE_SAMPLE_API=true pnpm nx serve backend
 ```
 
 다른 터미널에서 등록 후 응답의 `data.id`로 조회한다.
@@ -47,7 +47,7 @@ curl --json '{"name":"첫 데이트"}' http://localhost:3000/api/samples
 curl "http://localhost:3000/api/samples/<id>"
 ```
 
-`DATABASE_URL`이 없으면 sample API는 503을 반환한다. 헬스 체크와 OpenAPI 생성에는 DB가 필요 없다. 조회 전용 연결은 `READ_DATABASE_URL`로 지정한다. 운영에서는 DDL 권한을 가진 `MIGRATION_DATABASE_URL`을 마이그레이션 작업에만 제공한다.
+sample은 개발 모드에서 명시적으로 켰을 때만 사용한다. 기본 서버와 운영 이미지의 API, 모바일용 OpenAPI에는 포함하지 않는다. `/api/health`는 DB 없이 응답하고 `/api/ready`는 PostgreSQL 연결을 확인한다. `/api/test`는 연결 상태와 배포 커밋을 반환한다. DB 설정이 없거나 연결할 수 없으면 후자 두 경로는 503을 반환한다.
 
 스키마 변경 후 `pnpm nx run backend:db-generate`로 SQL을 생성하고 `pnpm nx run backend:db-check`, `pnpm nx run backend:lint-sql`로 검사한다. `pnpm nx e2e backend`는 Docker에서 독립된 테스트 DB를 띄운다.
 

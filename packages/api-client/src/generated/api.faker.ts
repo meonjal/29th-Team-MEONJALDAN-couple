@@ -6,11 +6,7 @@
  */
 import { faker } from '@faker-js/faker';
 
-import type {
-  GetSampleApiResponse,
-  HealthResponseDto,
-  RegisterSampleApiResponse,
-} from './model';
+import type { DeploymentResponseDto, HealthResponseDto } from './model';
 
 export const getGetHealthResponseMock = (
   overrideResponse: Partial<Extract<HealthResponseDto, object>> = {},
@@ -19,19 +15,17 @@ export const getGetHealthResponseMock = (
   ...overrideResponse,
 });
 
-export const getRegisterSampleResponseMock = (
-  overrideResponse: Partial<Extract<RegisterSampleApiResponse, object>> = {},
-): RegisterSampleApiResponse => ({
-  data: { id: faker.string.uuid() },
+export const getGetDeploymentStatusResponseMock = (
+  overrideResponse: Partial<Extract<DeploymentResponseDto, object>> = {},
+): DeploymentResponseDto => ({
+  status: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  revision: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
 
-export const getGetSampleResponseMock = (
-  overrideResponse: Partial<Extract<GetSampleApiResponse, object>> = {},
-): GetSampleApiResponse => ({
-  data: {
-    id: faker.string.uuid(),
-    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
-  },
+export const getGetReadinessResponseMock = (
+  overrideResponse: Partial<Extract<HealthResponseDto, object>> = {},
+): HealthResponseDto => ({
+  status: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });

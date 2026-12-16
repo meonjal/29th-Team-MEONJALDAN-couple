@@ -10,7 +10,7 @@ export class SampleQueryAdapter implements SampleQueryPort {
   constructor(private readonly db: Database) {}
 
   async findById(id: string): Promise<GetSampleResult | null> {
-    const [sample] = await this.db.read
+    const [sample] = await this.db.client
       .select()
       .from(samples)
       .where(eq(samples.id, id));

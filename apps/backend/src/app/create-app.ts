@@ -11,9 +11,12 @@ export const GLOBAL_PREFIX = 'api';
  * 서버 실행, OpenAPI 생성, E2E 테스트가 같은 설정을 쓰도록 앱 생성을 한곳에 둔다.
  */
 export async function createApp(
-  options: { logger?: false } = {},
+  options: { logger?: false; includeSample?: boolean } = {},
 ): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, options);
+  const app = await NestFactory.create(
+    AppModule.register(options.includeSample ?? false),
+    { logger: options.logger },
+  );
   app.useGlobalPipes(requestValidationPipe());
   app.useGlobalFilters(new HttpErrorFilter());
   app.setGlobalPrefix(GLOBAL_PREFIX);

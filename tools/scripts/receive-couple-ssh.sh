@@ -21,5 +21,5 @@ trap 'rm -rf -- "$scratch"' EXIT
 printf '%s' "$token" | docker --config "$scratch" login ghcr.io -u "$actor" --password-stdin
 unset token
 docker --config "$scratch" pull "$IMAGE"
-docker compose -f compose.deploy.yaml run --rm --no-deps migrate
+docker compose -f compose.deploy.yaml run --rm -T --no-deps migrate < migration-password
 docker compose -f compose.deploy.yaml up -d --no-deps --wait --wait-timeout 90 backend

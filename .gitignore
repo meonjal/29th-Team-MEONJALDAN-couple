@@ -78,3 +78,5 @@ apps/mobile/expo-env.d.ts
 !.env.example
 infra/backend.env
 infra/migration.env
+infra/service-password
+infra/migration-password
