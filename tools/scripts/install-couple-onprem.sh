@@ -23,7 +23,7 @@ cp "$state_dir/service-password" "$install_dir/infra/service-password"
 chmod 444 "$install_dir/infra/service-password"
 cp "$state_dir/migration-password" "$install_dir/infra/migration-password"
 chmod 600 "$install_dir/infra/migration-password"
-for file in compose.onprem.yaml init-postgres.sh; do
+for file in compose.onprem.yaml compose.tunnel.yaml init-postgres.sh; do
   if [[ -f "$install_dir/infra/$file" ]]; then chmod u+w "$install_dir/infra/$file"; fi
   cp "$root/infra/$file" "$install_dir/infra/$file"
 done
@@ -56,3 +56,9 @@ docker --context desktop-linux compose -f "$install_dir/infra/compose.onprem.yam
 docker --context desktop-linux compose -f "$install_dir/infra/compose.onprem.yaml" exec -T --user postgres postgres \
   bash -c 'export PGPASSWORD="$(cat /run/secrets/service_password)"; psql -h 127.0.0.1 -U couple_svc -d couple -v ON_ERROR_STOP=1 -c "SELECT 1" > /dev/null'
 printf 'Couple PostgreSQL is ready on 127.0.0.1:5433. Installed deployment files: %s\n' "$install_dir"
+
+if [[ -s "$state_dir/tunnel.txt" ]]; then
+  COUPLE_TUNNEL_TOKEN=$(cat "$state_dir/tunnel.txt") docker --context desktop-linux compose \
+    -f "$install_dir/infra/compose.onprem.yaml" -f "$install_dir/infra/compose.tunnel.yaml" \
+    up -d --no-deps managed-tunnel
+fi
