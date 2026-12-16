@@ -49,6 +49,8 @@ jobs:
           pnpm nx run backend:db-generate
           test -z "$(git status --porcelain -- apps/backend/db/migrations)"
       - run: pnpm api:generate
+      - run: pnpm api:check
+      - run: pnpm docs:check
       - run: test -z "$(git status --porcelain -- apps/backend/openapi.json packages/api-client/src/generated)"
       - run: pnpm nx run-many -t lint typecheck test build -p backend api-client
       - run: pnpm nx e2e backend

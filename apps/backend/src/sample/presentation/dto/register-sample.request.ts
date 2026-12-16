@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { IsString, IsNotEmpty } from 'class-validator';
 
+@ApiSchema({ description: '샘플 등록 입력' })
 export class RegisterSampleRequest {
   @ApiProperty({
     example: '첫 데이트',

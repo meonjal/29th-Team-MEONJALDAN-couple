@@ -8,6 +8,13 @@
       "when": 1797328901563,
       "tag": "0000_blushing_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797414344289,
+      "tag": "0001_schema_comments",
+      "breakpoints": true
     }
   ]
 }

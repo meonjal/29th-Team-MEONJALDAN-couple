@@ -37,6 +37,10 @@ export function createOpenApiDocument(
 ): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle(service === 'user-api' ? 'Couple API' : 'Couple Admin API')
+    .setDescription(
+      '상태 확인 경로는 인증 없이 호출할 수 있습니다. X-Couple-Service 응답 헤더로 실행 중인 API를 확인하세요.',
+    )
+    .addTag('health', '프로세스, 데이터베이스 연결 및 배포 버전 확인')
     .setVersion('0.0.1')
     .build();
   // operationId를 메서드 이름으로 둬서 생성되는 훅 이름을 짧게 유지한다. (예: useGetHealth)

@@ -1,6 +1,10 @@
-import { ApiErrorResponse, ApiHttpException } from '../app/http/error-response';
+import {
+  databaseUnavailableResponse,
+  ApiHttpException,
+} from '../app/http/error-response';
 import { Controller, Get, Header } from '@nestjs/common';
 import {
+  ApiOperation,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -15,10 +19,28 @@ export class ReadyController {
 
   @Get('test')
   @Header('Cache-Control', 'no-store')
-  @ApiOkResponse({ type: DeploymentResponseDto })
-  @ApiServiceUnavailableResponse({
-    type: ApiErrorResponse,
-    description: 'DB 연결 불가',
+  @ApiOkResponse({
+    type: DeploymentResponseDto,
+    description: '실행 중인 빌드와 연결 상태',
+    examples: {
+      local: {
+        summary: '로컬 실행',
+        value: { status: 'ok', revision: 'local' },
+      },
+      deployed: {
+        summary: '배포된 커밋',
+        value: {
+          status: 'ok',
+          revision: '1234567890abcdef1234567890abcdef12345678',
+        },
+      },
+    },
+  })
+  @ApiServiceUnavailableResponse(databaseUnavailableResponse)
+  @ApiOperation({
+    summary: '배포 버전 및 DB 연결 확인',
+    description:
+      'DB 연결을 확인한 뒤 실행 중인 빌드의 커밋을 반환합니다. 빌드 식별자가 없거나 유효하지 않으면 revision은 local입니다. 응답은 최상위 status와 revision으로 구성됩니다.',
   })
   async getDeploymentStatus(): Promise<DeploymentResponseDto> {
     const health = await this.getReadiness();
@@ -31,10 +53,16 @@ export class ReadyController {
 
   @Get('ready')
   @Header('Cache-Control', 'no-store')
-  @ApiOkResponse({ type: HealthResponseDto })
-  @ApiServiceUnavailableResponse({
-    type: ApiErrorResponse,
-    description: 'DB 연결 불가',
+  @ApiOkResponse({
+    type: HealthResponseDto,
+    description: 'DB에 연결할 수 있습니다.',
+    examples: { ready: { summary: '연결 성공', value: { status: 'ok' } } },
+  })
+  @ApiServiceUnavailableResponse(databaseUnavailableResponse)
+  @ApiOperation({
+    summary: '데이터베이스 연결 확인',
+    description:
+      '애플리케이션의 연결 풀에서 DB 요청을 처리할 수 있는지 확인합니다. 성공하면 최상위 status가 ok이고 연결할 수 없으면 503을 반환합니다.',
   })
   async getReadiness(): Promise<HealthResponseDto> {
     if (!(await this.database.isReady().catch(() => false))) {

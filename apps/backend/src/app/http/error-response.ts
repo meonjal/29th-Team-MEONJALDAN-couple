@@ -4,14 +4,21 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { STATUS_CODES, type ServerResponse } from 'node:http';
 
+@ApiSchema({ description: '오류 식별자와 사용자에게 표시할 메시지입니다.' })
 export class ApiErrorDetail {
-  @ApiProperty({ type: String, example: 'DATABASE_UNAVAILABLE' }) code!: string;
-  @ApiProperty({ type: String }) message!: string;
+  @ApiProperty({
+    type: String,
+    description: '클라이언트가 분기할 고정 오류 코드',
+    example: 'DATABASE_UNAVAILABLE',
+  })
+  code!: string;
+  @ApiProperty({ type: String, description: '오류 사유' }) message!: string;
   @ApiPropertyOptional({
     type: 'object',
+    description: '입력 필드별 검증 오류 목록',
     additionalProperties: { type: 'array', items: { type: 'string' } },
   })
   fields?: Record<string, string[]>;
@@ -87,6 +94,24 @@ export class HttpErrorFilter implements ExceptionFilter {
   }
 }
 
+@ApiSchema({ description: '실패한 요청의 오류 정보입니다.' })
 export class ApiErrorResponse {
-  @ApiProperty({ type: ApiErrorDetail }) error!: ApiErrorDetail;
+  @ApiProperty({ type: ApiErrorDetail, description: '요청 실패 원인' })
+  error!: ApiErrorDetail;
 }
+
+export const databaseUnavailableResponse = {
+  type: ApiErrorResponse,
+  description: 'DB 연결 불가',
+  examples: {
+    unavailable: {
+      summary: 'DB를 사용할 수 없음',
+      value: {
+        error: {
+          code: 'DATABASE_UNAVAILABLE',
+          message: 'DB 연결이 필요합니다.',
+        },
+      },
+    },
+  },
+};

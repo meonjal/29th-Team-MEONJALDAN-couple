@@ -194,6 +194,20 @@
             "NODE_ENV": "development"
           }
         }
+      },
+      "api-check": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "openapi",
+          "build-admin-api"
+        ],
+        "cache": false,
+        "options": {
+          "command": "node apps/backend/dist/admin-api/main.js && node tools/scripts/check-api.mjs apps/backend/openapi.json apps/backend/dist/admin-openapi.json",
+          "env": {
+            "OPENAPI_OUTPUT": "apps/backend/dist/admin-openapi.json"
+          }
+        }
       }
     },
     "tags": [
