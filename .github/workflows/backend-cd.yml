@@ -1,6 +1,10 @@
 name: Backend CD
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       user_api:
@@ -12,9 +16,13 @@ on:
         type: boolean
         default: false
       ci_run_id:
-        description: Successful main Backend CI run ID from the run summary
+        description: Successful main CI or Backend CI run ID
         type: string
         required: true
+
+concurrency:
+  group: couple-backend-cd
+  cancel-in-progress: false
 
 permissions:
   actions: read
@@ -22,7 +30,12 @@ permissions:
 
 jobs:
   resolve-image:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     outputs:
       images: ${{ steps.resolve.outputs.images }}
@@ -33,19 +46,21 @@ jobs:
       - name: Select backend modules
         id: modules
         env:
-          USER_API: ${{ inputs.user_api }}
-          ADMIN_API: ${{ inputs.admin_api }}
+          USER_API: ${{ github.event_name == 'workflow_run' || inputs.user_api }}
+          ADMIN_API: ${{ github.event_name == 'workflow_run' || inputs.admin_api }}
         run: bash tools/scripts/select-backend-target.sh
 
       - id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET: ${{ steps.modules.outputs.target }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id || inputs.ci_run_id }}
+          AUTOMATIC_DEPLOY: ${{ github.event_name == 'workflow_run' }}
         run: bash tools/scripts/resolve-deployment-images.sh
 
   deploy:
     needs: resolve-image
+    if: needs.resolve-image.outputs.images != '[]'
     strategy:
       fail-fast: false
       max-parallel: 1

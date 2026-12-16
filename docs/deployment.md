@@ -28,12 +28,22 @@ bash tools/scripts/install-couple-onprem.sh
 
 전용 repository runner `couple-deploy-mac`은 `self-hosted`, `macOS`, `ARM64`, `couple-deploy` 레이블을 사용한다. GitHub 공식 ARM64 runner를 체크섬 확인 후 `~/actions-runner/couple-deploy`에 설치하고 해당 저장소에 등록한다. `./svc.sh install`과 `./svc.sh start`로 macOS 사용자 로그인 시 자동 실행한다. runner를 다른 저장소나 PR 검증에 사용하지 않는다. production 환경의 배포 브랜치는 main만 허용한다. Docker Desktop도 사용자 로그인 후 실행되어 있어야 한다.
 
-## 백엔드 배포 순서
+## main 머지 후 자동 배포
 
-1. main에서 Backend CI의 `user-api`, `admin-api` 중 하나 이상을 선택한다. PostgreSQL 17에서 마이그레이션 재실행, 이력 불일치 거부, DB 준비 상태와 배포 커밋을 확인한다. sample 등록·조회는 E2E에서 검증하며 운영 이미지에서는 404를 확인한다. 검증된 번들로 ARM64 이미지를 GHCR에 게시하고 헬스 체크 후 다이제스트를 아티팩트에 기록한다.
-2. main에서 Backend CD로 배포할 API를 선택하고 위 실행의 ID를 `ci_run_id`에 입력한다. 성공한 같은 저장소의 main Backend CI인지, 선택한 모든 API의 커밋과 이미지 경로가 일치하는지 검사한다. CI에서 생성하지 않은 API를 선택하면 배포가 시작되지 않는다.
-3. 전용 맥 runner는 소스 체크아웃 없이 [설치된 배포기](../tools/scripts/deploy-couple-onprem.sh)에 불변 이미지 참조와 일회성 GHCR 토큰만 전달한다. SSH나 Tailscale 시크릿은 필요하지 않다. 두 API를 선택하면 순차 배포하고 로컬 잠금으로 수동 배포와의 충돌도 막는다.
-4. 이미지를 내려받고 DB 마이그레이션을 먼저 실행한다. 실패하면 기존 API를 교체하지 않는다. 성공하면 API를 교체하고 `/api/ready`, `X-Couple-Service`, `/api/test`를 확인한다. 교체 실패 시 이전 API 이미지로 복구하고 실패 상태를 보고한다. DB 변경은 자동으로 되돌리지 않는다. 이전 CI 실행으로 재배포할 때도 DB 이력이 이미지와 일치해야 한다.
+main push마다 다음 순서로 자동 실행한다. PR 검사에서는 이미지 게시와 맥 배포를 실행하지 않는다.
+
+1. `CI / main`이 문서, 포맷, API 생성물, SQL, Nx affected와 E2E를 검사한다.
+2. 성공하면 같은 CI 실행의 `backend` 작업이 재사용 가능한 Backend CI를 호출하여 두 API를 검증한다. PostgreSQL 17에서 마이그레이션 재실행, 이력 불일치 거부, DB 준비 상태와 배포 커밋을 확인한다. sample 등록·조회는 E2E에서 검증하며 운영 이미지에서는 404를 확인한다.
+3. 검증된 번들로 두 ARM64 이미지를 GHCR에 게시한다. 게시한 컨테이너의 헬스 체크를 통과한 다이제스트를 같은 CI 실행의 아티팩트에 기록한다. 어느 검사나 이미지 게시라도 실패하면 후속 자동 배포를 실행하지 않는다.
+4. 전체 CI 성공을 받은 Backend CD가 같은 저장소의 main push 실행인지 확인하고 두 이미지의 커밋과 경로를 검증한다. 배포 대기 중 main이 더 진행됐으면 오래된 실행을 건너뛰고 최신 main CI의 결과를 기다린다. Backend CD는 실행 단위로 직렬화한다.
+5. 전용 맥 runner는 소스 체크아웃 없이 [설치된 배포기](../tools/scripts/deploy-couple-onprem.sh)에 불변 이미지 참조와 일회성 GHCR 토큰만 전달한다. 두 API를 순차 배포하고 로컬 잠금으로 수동 배포와의 충돌도 막는다. SSH나 Tailscale 시크릿은 필요하지 않다.
+6. 이미지를 내려받고 DB 마이그레이션을 먼저 실행한다. 실패하면 기존 API를 교체하지 않는다. 성공하면 API를 교체하고 `/api/ready`, `X-Couple-Service`, `/api/test`를 확인한다. 교체 실패 시 이전 API 이미지로 복구하고 실패 상태를 보고한다. DB 변경은 자동으로 되돌리지 않는다.
+
+## 수동 배포와 재배포
+
+main에서 Backend CI의 `user-api`, `admin-api`를 선택하면 기존처럼 선택한 API를 검증·게시한다. 이 수동 실행은 자동 배포로 이어지지 않는다. 이후 main의 Backend CD에서 API와 성공한 실행 ID인 `ci_run_id`를 입력한다. 자동 CI(main push)의 실행 ID로도 수동 배포할 수 있다. CI에서 생성하지 않은 API를 선택하거나, 성공하지 않은 실행·다른 저장소·다른 워크플로·PR 실행을 지정하면 배포를 거부한다.
+
+수동 재배포는 최신 main 커밋 검사에서 제외하여 이전 이미지로 복구할 수 있다. 다만 DB 이력이 이미지와 일치해야 하며 이미 적용된 SQL 해시가 다르거나 이미지보다 DB에 더 많은 마이그레이션이 있으면 교체 전에 중단한다.
 
 배포한 이미지 다이제스트는 설치 경로의 `infra/user-api.image`, `infra/admin-api.image`에 저장한다. 각 포트의 `/api/test`에서 실제 커밋을 확인한다. 강제 종료로 `.deploy-lock`이 남으면 배포 프로세스가 없는지 확인한 뒤 설치 경로의 잠금 디렉터리를 제거한다.
 

@@ -1,6 +1,14 @@
 name: Backend CI
 
 on:
+  workflow_call:
+    inputs:
+      user_api:
+        type: boolean
+        default: true
+      admin_api:
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       user_api:
