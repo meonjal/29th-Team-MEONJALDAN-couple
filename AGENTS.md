@@ -26,6 +26,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 - 커밋·푸시할 때 git hook(lefthook)이 린트 자동 수정, 포맷, 문서 검사(커밋)와 affected 검사(푸시)를 실행한다. `--no-verify`로 건너뛰지 않는다.
 - 비밀 값은 커밋하지 않는다. 앱별 `.env.example`에 키 이름만 둔다.
 
+- main 머지 후 전체 CI → 두 API 이미지 게시 → 맥 배포를 자동 실행한다. 실패한 CI와 PR 실행은 배포하지 않는다. 수동 배포는 성공한 main 실행 ID로 유지한다.
 - 맥 배포는 [설치기](tools/scripts/install-couple-onprem.sh)로 운영 파일을 갱신한다. couple 전용 포트는 user-api 8083, admin-api 8084, PostgreSQL 5433이다. cosmetic 인프라와 비밀번호·볼륨·네트워크를 공유하지 않는다.
 
 ## 문서

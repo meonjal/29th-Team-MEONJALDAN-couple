@@ -54,3 +54,14 @@ jobs:
       - run: pnpm nx affected -t lint typecheck test build build-admin-api export
 
       - run: pnpm nx affected -t e2e
+
+  backend:
+    needs: main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/backend-ci.yml
+    with:
+      user_api: true
+      admin_api: true
