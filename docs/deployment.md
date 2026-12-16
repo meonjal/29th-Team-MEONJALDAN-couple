@@ -4,7 +4,7 @@ PR과 main push에서는 CI가 문서, 포맷, 생성물, SQL, Nx affected와 E2
 
 ## 맥 전용 인프라
 
-cosmetic과 동일하게 Docker Desktop ARM64, PostgreSQL 17, 검증된 GHCR 이미지와 GitHub Actions를 사용한다. couple의 컨테이너, 네트워크, 볼륨, DB 계정과 비밀번호는 독립적이다. 현재 외부 도메인과 Tunnel은 구성하지 않는다.
+cosmetic과 동일하게 Docker Desktop ARM64, PostgreSQL 17, 검증된 GHCR 이미지와 GitHub Actions를 사용한다. couple의 컨테이너, 네트워크, 볼륨, DB 계정과 비밀번호는 독립적이다. 사용자 API는 [Cloudflare Worker](https://couple-onprem.meonjaldan.workers.dev/api/health)를 통해 HTTPS로 호출할 수 있다.
 
 | 서비스        | 맥 내부 주소              | Compose 프로젝트 |
 | ------------- | ------------------------- | ---------------- |
@@ -15,6 +15,14 @@ cosmetic과 동일하게 Docker Desktop ARM64, PostgreSQL 17, 검증된 GHCR 이
 Docker Desktop에서는 `couple` 그룹 하나에 `admin-api`, `user-api`, `postgres`가 표시된다. [Compose 파일](../infra/compose.onprem.yaml) 하나로 관리하며, 마이그레이션은 `migration` 프로필의 임시 컨테이너를 `--rm`으로 실행한다.
 
 DB 영속 볼륨은 기존 `couple-onprem_couple-data`, 네트워크는 `couple-onprem`을 외부 리소스로 그대로 재사용한다. Compose 그룹을 삭제하거나 다시 만들어도 DB 볼륨은 자동 삭제되지 않는다. cosmetic의 8081·8082·5432와 겹치지 않는다. 루트의 개발용 [compose.yaml](../compose.yaml)은 별도 프로젝트 `couple-dev`를 사용한다. 개발 DB도 5433을 사용하므로 이 운영 DB와 동시에 실행하지 않는다.
+
+## 외부 사용자 API
+
+기본 주소는 `https://couple-onprem.meonjaldan.workers.dev/api`이다. [Worker](../infra/worker/index.mjs)는 `/api`와 하위 경로를 VPC 서비스 `couple-user-api`로 전달한다. `/api/admin`과 하위 경로, Swagger 등은 404를 반환한다. [바인딩](../infra/worker/wrangler.toml)은 관리형 Tunnel `couple-onprem`의 `user-api:3000`에만 연결한다. 외부에서 `/api/test`의 커밋과 `X-Couple-Service: user-api`를 확인한다.
+
+맥의 `~/.config/couple-onprem/tunnel.txt`에 전용 커넥터 토큰만 한 줄로 저장하고 권한을 600으로 둔다. 설치기는 이 파일이 있을 때 [터널 설정](../infra/compose.tunnel.yaml)을 추가해 같은 그룹에 `managed-tunnel`을 실행한다. API 배포 시 터널은 계속 실행된다. 외부 연결을 중단하려면 `docker --context desktop-linux stop couple-managed-tunnel-1`을 실행한다. 토큰 파일이 남아 있으면 설치기 재실행 시 다시 연결된다.
+
+Worker 코드를 변경할 때는 Cloudflare 계정에 로그인하고 저장소 루트에서 `wrangler deploy --config infra/worker/wrangler.toml`로 별도 배포한다.
 
 ## 최초 준비와 설정 갱신
 
