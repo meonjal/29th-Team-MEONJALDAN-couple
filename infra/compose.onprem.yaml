@@ -1,0 +1,46 @@
+name: couple-onprem
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: couple
+      POSTGRES_USER: couple_adm
+      POSTGRES_PASSWORD_FILE: /run/secrets/migration_password
+    secrets:
+      - migration_password
+      - service_password
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - couple-data:/var/lib/postgresql/data
+      - ./init-postgres.sh:/docker-entrypoint-initdb.d/10-couple.sh:ro
+    networks: [database]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'couple_adm',
+          '-d',
+          'couple',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+secrets:
+  migration_password:
+    file: ./migration-password
+  service_password:
+    file: ./service-password
+
+volumes:
+  couple-data:
+
+networks:
+  database:
+    name: couple-onprem

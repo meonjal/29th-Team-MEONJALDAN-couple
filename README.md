@@ -35,3 +35,7 @@ pnpm install
 ## 개발 문서
 
 [로컬 DB와 sample 실행](apps/backend/docs/setup.md) · [API 규약](docs/api-conventions.md) · [배포](docs/deployment.md) · [전체 문서](docs/README.md)
+
+## 맥 전용 백엔드와 DB
+
+`bash tools/scripts/install-couple-onprem.sh`로 PostgreSQL 17과 배포 파일을 설치한다. 사용자 API는 http://127.0.0.1:8083/api, 관리자 API는 http://127.0.0.1:8084/api, DB는 127.0.0.1:5433을 사용한다. 이미지 배포와 전용 GitHub Actions runner 설정은 [운영 안내](docs/deployment.md)를 따른다.
