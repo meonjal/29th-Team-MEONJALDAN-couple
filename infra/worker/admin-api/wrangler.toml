@@ -1,0 +1,9 @@
+name = "couple-admin-api"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[vpc_services]]
+binding = "COUPLE_ADMIN_API"
+service_id = "01a2878f-48df-7333-a525-98375e250ce0"
