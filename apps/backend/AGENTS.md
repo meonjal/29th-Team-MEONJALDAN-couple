@@ -6,7 +6,7 @@
 
 1. [요구사항과 용어](../../docs/README.md)에서 구현할 동작과 예외를 확인한다.
 2. [아키텍처](docs/architecture.md)와 [코드 작성 기준](docs/coding-conventions.md)을 따른다. 업무 모듈은 [sample](src/sample/sample.module.ts)을 참고한다.
-3. 실행 대상에 따라 [user-api](src/app/user-api.module.ts) 또는 [admin-api](src/app/admin-api.module.ts)에 등록한다. 공통 상태 경로 외의 관리자 업무는 `/api/admin` 아래에만 둔다.
+3. 실행 대상에 따라 [user-api](src/app/user-api.module.ts) 또는 [admin-api](src/app/admin-api.module.ts)에 등록한다. 각 서버는 `/api` 접두사를 쓴다. 관리자 업무는 관리자 서버에만 등록하고 인증·권한 검증을 적용한다.
 4. `pnpm nx test backend`로 단위 테스트와 계층·계약 검사를 실행한다. 새 규칙은 정상·실패 사례를 함께 검증한다.
 
 ## DB

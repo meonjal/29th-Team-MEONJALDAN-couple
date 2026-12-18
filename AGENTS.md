@@ -29,7 +29,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 - main 머지 후 전체 CI → 두 API 이미지 게시 → 맥 배포를 자동 실행한다. 실패한 CI와 PR 실행은 배포하지 않는다. 수동 배포는 성공한 main 실행 ID로 유지한다.
 - 맥 배포는 [설치기](tools/scripts/install-couple-onprem.sh)로 운영 파일을 갱신한다. Compose 프로젝트 `couple` 안에 `admin-api`, `user-api`, `postgres`를 함께 둔다. DB 볼륨은 외부 리소스 `couple-onprem_couple-data`를 보존한다. couple 전용 포트는 user-api 8083, admin-api 8084, PostgreSQL 5433이다. cosmetic 인프라와 비밀번호·볼륨·네트워크를 공유하지 않는다.
 
-- Cloudflare 관리형 Tunnel과 Worker로 사용자 API만 외부에 연결한다. 관리자 API와 DB는 맥 내부에서만 접근한다. 터널 토큰은 저장소 밖에 둔다.
+- Cloudflare 관리형 Tunnel 하나와 API별 Worker·VPC 서비스를 사용한다. 두 도메인에서 Swagger를 제공한다. 관리자 Worker는 상태 확인과 Swagger 조회만 허용한다. DB는 맥 내부에서만 접근한다. 터널 토큰은 저장소 밖에 둔다.
 
 ## 문서
 

@@ -40,4 +40,6 @@ pnpm install
 
 `bash tools/scripts/install-couple-onprem.sh`로 PostgreSQL 17과 배포 파일을 설치한다. 운영 Compose 프로젝트는 `couple`, 루트의 개발용 Compose 프로젝트는 `couple-dev`이다. Docker Desktop의 `couple` 그룹 안에서 `admin-api`, `user-api`, `postgres`를 함께 관리한다. 사용자 API는 http://127.0.0.1:8083/api, 관리자 API는 http://127.0.0.1:8084/api, DB는 127.0.0.1:5433을 사용한다. main 머지 후 CI 검증, 두 API의 GHCR 이미지 게시, 맥 배포가 자동으로 이어진다. 이미지 배포와 전용 GitHub Actions runner 설정은 [운영 안내](docs/deployment.md)를 따른다.
 
-외부 사용자 API 기본 주소는 `https://couple-onprem.meonjaldan.workers.dev/api`이다. [배포 상태 확인](https://couple-onprem.meonjaldan.workers.dev/api/test)
+외부 사용자 API 기본 주소는 `https://couple-user-api.meonjaldan.workers.dev/api`이다. [사용자 Swagger](https://couple-user-api.meonjaldan.workers.dev/docs) · [배포 상태 확인](https://couple-user-api.meonjaldan.workers.dev/api/test)
+
+관리자 주소는 `https://couple-admin-api.meonjaldan.workers.dev/api`이다. [관리자 Swagger](https://couple-admin-api.meonjaldan.workers.dev/docs)와 상태 조회만 공개한다.
