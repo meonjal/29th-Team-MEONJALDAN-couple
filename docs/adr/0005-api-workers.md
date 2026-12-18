@@ -10,4 +10,4 @@ Worker마다 전용 VPC 서비스 하나만 연결한다. 맥의 기존 관리�
 
 ## 결과
 
-[운영 안내](../deployment.md)에 따라 각 Worker를 독립적으로 배포하고 응답 헤더와 OpenAPI 제목을 검사한다. 공통 전달 코드가 변경되면 사용하는 모든 Worker를 배포한다. Tunnel 장애는 연결된 모든 서비스에 영향을 준다.
+[운영 안내](../deployment.md)에 따라 각 Worker를 독립적으로 배포하고 응답 헤더와 OpenAPI 제목을 검사한다. 공통 전달 코드가 변경되면 사용하는 모든 Worker를 배포한다. Tunnel 장애는 연결된 모든 서비스에 영향을 준다. main 자동 배포 후 GitHub 호스팅 러너에서 두 외부 API의 배포 커밋과 Swagger 화면을 검증한다. 검증 실패 시 컨테이너를 유지하고 Backend CD를 실패로 표시한다.
