@@ -66,6 +66,8 @@ main push마다 다음 순서로 자동 실행한다. PR 검사에서는 이미�
 4. 전체 CI 성공을 받은 Backend CD가 같은 저장소의 main push 실행인지 확인하고 두 이미지의 커밋과 경로를 검증한다. 배포 대기 중 main이 더 진행됐으면 오래된 실행을 건너뛰고 최신 main CI의 결과를 기다린다. Backend CD는 실행 단위로 직렬화한다.
 5. 전용 맥 runner는 소스 체크아웃 없이 [설치된 배포기](../tools/scripts/deploy-couple-onprem.sh)에 불변 이미지 참조와 일회성 GHCR 토큰만 전달한다. 두 API를 순차 배포하고 로컬 잠금으로 수동 배포와의 충돌도 막는다. SSH나 Tailscale 시크릿은 필요하지 않다.
 6. 이미지를 내려받고 DB 마이그레이션을 먼저 실행한다. 실패하면 기존 API를 교체하지 않는다. 성공하면 API를 교체하고 `/api/ready`, `X-Couple-Service`, `/api/test`를 확인한다. 교체 실패 시 이전 API 이미지로 복구하고 실패 상태를 보고한다. DB 변경은 자동으로 되돌리지 않는다.
+7. main 자동 배포에서 두 API 교체가 모두 성공하면 Backend CD의 `verify-external` 작업이 GitHub 호스팅 러너에서 두 공개 주소를 병렬로 검사한다. [검증 스크립트](../tools/scripts/verify-couple-worker.mjs)가 상태와 DB 연결, 서비스 헤더, `/api/test`의 CI 커밋 일치, 차단 경로, OpenAPI와 정적 파일을 검사하고 Chrome에서 Swagger 제목과 공통 API 세 개의 렌더링을 확인한다. 한쪽이 실패해도 다른 쪽은 검사한다.
+8. 실패한 서비스만 10초 간격으로 총 3회까지 시도한다. 계속 실패하면 Backend CD가 실패한다. 이미 배포한 컨테이너는 유지한다. 해당 서비스 로그에서 실패한 경로와 배포 커밋을 확인하고 Worker 바인딩, Tunnel과 맥의 상태를 점검한다. 수동 단일 서비스 배포는 양쪽 커밋이 다를 수 있어 이 자동 검사를 실행하지 않는다.
 
 ## 수동 배포와 재배포
 

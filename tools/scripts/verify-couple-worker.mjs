@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 
-const service = process.argv[2];
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkStatus, checkSwagger, statusPaths } from './worker-checks.mjs';
+
+const [, , service, revision] = process.argv;
 assert.ok(
   ['user-api', 'admin-api'].includes(service),
   'Specify user-api or admin-api',
@@ -19,10 +25,10 @@ async function check(path, status = 200, method = 'GET') {
   return response;
 }
 
+for (const path of statusPaths) {
+  checkStatus(path, await (await check(path)).json(), revision);
+}
 for (const path of [
-  '/api/health',
-  '/api/ready',
-  '/api/test',
   '/docs',
   '/docs/',
   '/docs-yaml',
@@ -44,4 +50,26 @@ await check('/docs/private', 404);
 if (service === 'admin-api') {
   await check('/api/users', 404);
   await check('/api/test', 404, 'POST');
+}
+
+if (revision !== undefined) {
+  const profile = mkdtempSync(join(tmpdir(), 'couple-chrome-'));
+  try {
+    const html = execFileSync(
+      process.env.CHROME_BIN || 'google-chrome',
+      [
+        '--headless',
+        '--no-first-run',
+        '--disable-dev-shm-usage',
+        '--user-data-dir=' + profile,
+        '--dump-dom',
+        base + '/docs',
+      ],
+      { encoding: 'utf8', timeout: 45000, maxBuffer: 16 * 1024 * 1024 },
+    );
+    checkSwagger(html, spec.info.title);
+    console.log(service, revision, 'Swagger UI rendered');
+  } finally {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
 }

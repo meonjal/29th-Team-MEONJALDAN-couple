@@ -83,3 +83,36 @@ jobs:
           IMAGE: ${{ matrix.image }}
           GHCR_TOKEN: ${{ github.token }}
         run: bash "$HOME/.local/share/couple-onprem/tools/scripts/deploy-couple-onprem.sh"
+
+  verify-external:
+    needs: [resolve-image, deploy]
+    if: github.event_name == 'workflow_run' && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [user-api, admin-api]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Verify public API revision and rendered Swagger UI
+        env:
+          SERVICE: ${{ matrix.service }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for attempt in 1 2 3; do
+            echo "Checking $SERVICE at $REVISION (attempt $attempt)"
+            if node tools/scripts/verify-couple-worker.mjs "$SERVICE" "$REVISION"; then
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 10
+          done

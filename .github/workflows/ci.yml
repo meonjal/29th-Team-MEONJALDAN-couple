@@ -36,7 +36,7 @@ jobs:
 
       - run: pnpm format:check
       - run: pnpm docs:check
-      - run: node --test infra/worker/index.test.mjs
+      - run: node --test infra/worker/index.test.mjs tools/scripts/worker-checks.test.mjs
 
       # 생성물이 백엔드 코드와 일치하는지 확인한다.
       - run: pnpm api:generate
