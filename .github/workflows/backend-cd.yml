@@ -103,6 +103,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Verify public API revision and rendered Swagger UI
         env:
           SERVICE: ${{ matrix.service }}
