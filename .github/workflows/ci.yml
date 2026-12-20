@@ -44,7 +44,7 @@ jobs:
             echo "ios=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # 백엔드(TS)와 Android, 생성물·워크플로 검사.
+  # 백엔드(TS)와 Android, 생성물·워크플로·인프라 검사.
   main:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -78,13 +78,25 @@ jobs:
       - run: pnpm format:check
       - run: pnpm docs:check
       - run: pnpm native:check
+      - run: node --test infra/worker/index.test.mjs tools/scripts/worker-checks.test.mjs
 
       # 생성물(디자인 토큰, OpenAPI, Swift·Kotlin 클라이언트)이 원본과 일치하는지 확인한다.
       - run: pnpm tokens:generate
       - run: pnpm api:generate
+      - run: pnpm api:check
       - run: git diff --exit-code -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated
 
-      - run: pnpm nx affected -t lint typecheck test build --exclude=ios
+      - run: bash tools/scripts/test-select-backend-target.sh
+      - run: bash tools/scripts/test-deployment.sh
+      - run: bash tools/scripts/test-couple-onprem.sh
+      - run: pnpm nx run backend:db-check
+      - run: pnpm nx run backend:lint-sql
+      - name: Check for missing migrations
+        run: |
+          pnpm nx run backend:db-generate
+          test -z "$(git status --porcelain -- apps/backend/db/migrations)"
+
+      - run: pnpm nx affected -t lint typecheck test build build-admin-api --exclude=ios
 
       - run: pnpm nx affected -t e2e --exclude=ios
 
@@ -112,3 +124,14 @@ jobs:
       - run: brew install xcodegen
       - run: xcodebuild -version
       - run: pnpm nx run-many -t lint test build -p ios
+
+  backend:
+    needs: main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/backend-ci.yml
+    with:
+      user_api: true
+      admin_api: true

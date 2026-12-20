@@ -59,3 +59,7 @@ test-output
 .env
 .env.*
 !.env.example
+infra/backend.env
+infra/migration.env
+infra/service-password
+infra/migration-password

@@ -1,0 +1,11 @@
+name: couple
+services:
+  managed-tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel
+    secrets: [tunnel]
+    networks: [database]
+secrets:
+  tunnel:
+    environment: COUPLE_TUNNEL_TOKEN

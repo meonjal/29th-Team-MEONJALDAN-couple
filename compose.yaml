@@ -1,0 +1,20 @@
+name: couple-dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: couple
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - couple-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'couple']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  couple-data:

@@ -15,4 +15,7 @@ src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/Stri
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/URIAdapter.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/URLAdapter.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/UUIDAdapter.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorDetail.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorResponse.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/DeploymentResponseDto.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/HealthResponseDto.kt

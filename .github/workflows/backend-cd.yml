@@ -1,0 +1,119 @@
+name: Backend CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      user_api:
+        description: user-api
+        type: boolean
+        default: true
+      admin_api:
+        description: admin-api
+        type: boolean
+        default: false
+      ci_run_id:
+        description: Successful main CI or Backend CI run ID
+        type: string
+        required: true
+
+concurrency:
+  group: couple-backend-cd
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  resolve-image:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.resolve.outputs.images }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Select backend modules
+        id: modules
+        env:
+          USER_API: ${{ github.event_name == 'workflow_run' || inputs.user_api }}
+          ADMIN_API: ${{ github.event_name == 'workflow_run' || inputs.admin_api }}
+        run: bash tools/scripts/select-backend-target.sh
+
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ steps.modules.outputs.target }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id || inputs.ci_run_id }}
+          AUTOMATIC_DEPLOY: ${{ github.event_name == 'workflow_run' }}
+        run: bash tools/scripts/resolve-deployment-images.sh
+
+  deploy:
+    needs: resolve-image
+    if: needs.resolve-image.outputs.images != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.resolve-image.outputs.images) }}
+    runs-on: [self-hosted, macOS, ARM64, couple-deploy]
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: couple-onprem-docker-desktop
+      cancel-in-progress: false
+    environment: production
+    timeout-minutes: 25
+    steps:
+      # This runner only receives immutable image references. It does not check out PR code.
+      - name: Migrate PostgreSQL and deploy verified backend on the Mac
+        shell: bash
+        env:
+          IMAGE: ${{ matrix.image }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash "$HOME/.local/share/couple-onprem/tools/scripts/deploy-couple-onprem.sh"
+
+  verify-external:
+    needs: [resolve-image, deploy]
+    if: github.event_name == 'workflow_run' && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [user-api, admin-api]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify public API revision and rendered Swagger UI
+        env:
+          SERVICE: ${{ matrix.service }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for attempt in 1 2 3; do
+            echo "Checking $SERVICE at $REVISION (attempt $attempt)"
+            if node tools/scripts/verify-couple-worker.mjs "$SERVICE" "$REVISION"; then
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 10
+          done

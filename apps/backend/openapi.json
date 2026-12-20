@@ -3,20 +3,142 @@
   "paths": {
     "/api/health": {
       "get": {
+        "description": "프로세스가 HTTP 요청에 응답하는지 확인합니다. 데이터베이스 연결 상태가 필요하면 GET /api/ready를 사용하세요.",
         "operationId": "getHealth",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "서버가 실행 중입니다.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponseDto"
+                },
+                "examples": {
+                  "healthy": {
+                    "summary": "정상 응답",
+                    "value": {
+                      "status": "ok"
+                    }
+                  }
                 }
               }
             }
           }
         },
+        "summary": "서버 실행 상태 확인",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/test": {
+      "get": {
+        "description": "DB 연결을 확인한 뒤 실행 중인 빌드의 커밋을 반환합니다. 빌드 식별자가 없거나 유효하지 않으면 revision은 local입니다. 응답은 최상위 status와 revision으로 구성됩니다.",
+        "operationId": "getDeploymentStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "실행 중인 빌드와 연결 상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponseDto"
+                },
+                "examples": {
+                  "local": {
+                    "summary": "로컬 실행",
+                    "value": {
+                      "status": "ok",
+                      "revision": "local"
+                    }
+                  },
+                  "deployed": {
+                    "summary": "배포된 커밋",
+                    "value": {
+                      "status": "ok",
+                      "revision": "1234567890abcdef1234567890abcdef12345678"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DB 연결 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "unavailable": {
+                    "summary": "DB를 사용할 수 없음",
+                    "value": {
+                      "error": {
+                        "code": "DATABASE_UNAVAILABLE",
+                        "message": "DB 연결이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "배포 버전 및 DB 연결 확인",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "description": "애플리케이션의 연결 풀에서 DB 요청을 처리할 수 있는지 확인합니다. 성공하면 최상위 status가 ok이고 연결할 수 없으면 503을 반환합니다.",
+        "operationId": "getReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "DB에 연결할 수 있습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseDto"
+                },
+                "examples": {
+                  "ready": {
+                    "summary": "연결 성공",
+                    "value": {
+                      "status": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DB 연결 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "unavailable": {
+                    "summary": "DB를 사용할 수 없음",
+                    "value": {
+                      "error": {
+                        "code": "DATABASE_UNAVAILABLE",
+                        "message": "DB 연결이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "데이터베이스 연결 확인",
         "tags": [
           "health"
         ]
@@ -25,11 +147,16 @@
   },
   "info": {
     "title": "Couple API",
-    "description": "",
+    "description": "상태 확인 경로는 인증 없이 호출할 수 있습니다. X-Couple-Service 응답 헤더로 실행 중인 API를 확인하세요.",
     "version": "0.0.1",
     "contact": {}
   },
-  "tags": [],
+  "tags": [
+    {
+      "name": "health",
+      "description": "프로세스, 데이터베이스 연결 및 배포 버전 확인"
+    }
+  ],
   "servers": [],
   "components": {
     "schemas": {
@@ -38,11 +165,78 @@
         "properties": {
           "status": {
             "type": "string",
+            "description": "정상 응답 시 ok입니다. 준비 상태 확인에서는 DB 연결 성공을 포함합니다.",
             "example": "ok"
           }
         },
+        "description": "상태 확인에 성공한 서버의 응답 값입니다.",
         "required": [
           "status"
+        ]
+      },
+      "DeploymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "정상 응답 시 ok입니다. 준비 상태 확인에서는 DB 연결 성공을 포함합니다.",
+            "example": "ok"
+          },
+          "revision": {
+            "type": "string",
+            "description": "실행 중인 이미지의 Git 커밋 SHA입니다. 유효한 값이 없으면 local입니다."
+          }
+        },
+        "description": "DB 연결 상태와 실행 중인 백엔드 빌드 정보입니다.",
+        "required": [
+          "status",
+          "revision"
+        ]
+      },
+      "ApiErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "클라이언트가 분기할 고정 오류 코드",
+            "example": "DATABASE_UNAVAILABLE"
+          },
+          "message": {
+            "type": "string",
+            "description": "오류 사유"
+          },
+          "fields": {
+            "type": "object",
+            "description": "입력 필드별 검증 오류 목록",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": "오류 식별자와 사용자에게 표시할 메시지입니다.",
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "요청 실패 원인",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiErrorDetail"
+              }
+            ]
+          }
+        },
+        "description": "실패한 요청의 오류 정보입니다.",
+        "required": [
+          "error"
         ]
       }
     }

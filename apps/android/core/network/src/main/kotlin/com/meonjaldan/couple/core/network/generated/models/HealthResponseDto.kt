@@ -29,12 +29,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param status
+ * 상태 확인에 성공한 서버의 응답 값입니다.
+ *
+ * @param status 정상 응답 시 ok입니다. 준비 상태 확인에서는 DB 연결 성공을 포함합니다.
  */
 @Serializable
 
 data class HealthResponseDto (
 
+    /* 정상 응답 시 ok입니다. 준비 상태 확인에서는 DB 연결 성공을 포함합니다. */
     @SerialName(value = "status")
     val status: kotlin.String
 

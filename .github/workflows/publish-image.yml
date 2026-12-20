@@ -1,0 +1,75 @@
+name: Publish verified image
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+
+jobs:
+  publish:
+    strategy:
+      matrix:
+        service: ${{ fromJSON(inputs.target == 'all' && '["user-api","admin-api"]' || inputs.target == 'user-api' && '["user-api"]' || '["admin-api"]') }}
+    env:
+      SERVICE: ${{ matrix.service }}
+    runs-on: ubuntu-24.04-arm
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - id: image
+        shell: bash
+        run: printf 'name=ghcr.io/%s-%s\n' "${GITHUB_REPOSITORY,,}" "$SERVICE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: backend-dist-${{ github.sha }}
+          path: apps/backend/dist
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: backend
+          platforms: linux/arm64
+          build-args: |
+            API_TARGET=${{ matrix.service }}
+            BUILD_REVISION=${{ github.sha }}
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=couple-${{ matrix.service }}
+          cache-to: type=gha,scope=couple-${{ matrix.service }},mode=max
+
+      - name: Verify published container
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
+        run: bash tools/scripts/smoke-published-image.sh
+
+      - name: Record exact image reference
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
+        run: |
+          jq -n --arg service "$SERVICE" --arg sha "$GITHUB_SHA" --arg image "$IMAGE" \
+            '{sha: $sha, images: {($service): $image}}' > images.json
+          printf 'CI run ID for backend deployment: %s\n' "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployment-image-${{ matrix.service }}-${{ github.run_attempt }}
+          path: images.json
+          if-no-files-found: error
