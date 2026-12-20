@@ -1,0 +1,42 @@
+# XcodeGen 명세. Couple.xcodeproj는 이 파일에서 생성되며 커밋하지 않는다.
+# 생성: pnpm nx run ios:generate
+name: Couple
+options:
+  bundleIdPrefix: com.meonjaldan
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+packages:
+  CoupleKit:
+    path: CoupleKit
+  APIClient:
+    path: APIClient
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+targets:
+  Couple:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: CoupleKit
+        product: HomeFeature
+      - package: CoupleKit
+        product: DesignSystem
+      - package: APIClient
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Couple
+        UILaunchScreen: {}
+        APIBaseURL: $(API_BASE_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.meonjaldan.couple
+        API_BASE_URL: http://localhost:3000
+        GENERATE_INFOPLIST_FILE: NO

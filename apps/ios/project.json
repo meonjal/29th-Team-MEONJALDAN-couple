@@ -1,0 +1,86 @@
+{
+  "name": "ios",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["scope:ios", "type:app"],
+  "implicitDependencies": ["design-tokens"],
+  "targets": {
+    "generate-api": {
+      "dependsOn": [
+        {
+          "projects": ["backend"],
+          "target": "openapi"
+        }
+      ],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/apps/backend/openapi.json",
+        "{workspaceRoot}/openapitools.json"
+      ],
+      "outputs": ["{projectRoot}/APIClient"],
+      "options": {
+        "commands": [
+          "rm -rf apps/ios/APIClient/Sources apps/ios/APIClient/Package.swift apps/ios/APIClient/.openapi-generator",
+          "openapi-generator-cli generate -g swift6 -i apps/backend/openapi.json -o apps/ios/APIClient --additional-properties=projectName=APIClient,responseAs=AsyncAwait,useSPMFileStructure=true,swiftPackagePath=Sources --global-property=apiTests=false,modelTests=false,apiDocs=false,modelDocs=false"
+        ],
+        "parallel": false
+      }
+    },
+    "generate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "xcodegen generate --quiet",
+        "cwd": "{projectRoot}"
+      },
+      "parallelism": false
+    },
+    "build": {
+      "dependsOn": ["generate"],
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "xcodebuild -project Couple.xcodeproj -scheme Couple -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet build",
+        "cwd": "{projectRoot}"
+      },
+      "parallelism": false
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/CoupleKit/**/*",
+        "{projectRoot}/APIClient/**/*"
+      ],
+      "options": {
+        "command": "swift test --package-path CoupleKit",
+        "cwd": "{projectRoot}"
+      },
+      "parallelism": false
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/App/**/*.swift",
+        "{projectRoot}/CoupleKit/**/*.swift",
+        "{projectRoot}/.swift-format"
+      ],
+      "options": {
+        "commands": [
+          "node tools/scripts/check-native-boundaries.mjs",
+          "cd apps/ios && find App CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format lint --strict"
+        ],
+        "parallel": false
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "find App CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format format --in-place",
+        "cwd": "{projectRoot}"
+      }
+    }
+  }
+}

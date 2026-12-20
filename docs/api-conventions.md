@@ -1,6 +1,6 @@
 # API 규약
 
-사용자와 관리자 API는 각각 `/api`를 기본 경로로 사용한다. 실행 중인 서버의 `/docs`에서 호출 조건과 예시를 확인한다. 모바일은 [생성 클라이언트](../packages/api-client/src/index.ts)를 사용한다.
+사용자와 관리자 API는 각각 `/api`를 기본 경로로 사용한다. 실행 중인 서버의 `/docs`에서 호출 조건과 예시를 확인한다. 모바일은 생성된 [iOS APIClient](../apps/ios/APIClient/Package.swift)와 [Android network](../apps/android/core/network/build.gradle.kts)를 사용한다.
 
 - `@ApiOperation`에 동작과 호출 조건을, `@ApiSchema`와 `@ApiProperty`에 모델과 필드 설명을 작성한다. 메서드 이름이 operationId가 되므로 한 명세 안에서 중복을 피한다.
 - JSON 요청과 각 응답 상태에 스키마와 이름 있는 예시를 제공한다. 204에는 본문을 선언하지 않는다.

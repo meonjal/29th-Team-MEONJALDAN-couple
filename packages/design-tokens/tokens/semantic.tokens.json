@@ -1,0 +1,18 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "default": { "$value": "{color.gray.0}" },
+      "subtle": { "$value": "{color.gray.100}" }
+    },
+    "text": {
+      "primary": { "$value": "{color.gray.900}" },
+      "secondary": { "$value": "{color.gray.500}" }
+    },
+    "brand": {
+      "default": { "$value": "{color.pink.500}" },
+      "pressed": { "$value": "{color.pink.700}" },
+      "subtle": { "$value": "{color.pink.50}" }
+    }
+  }
+}

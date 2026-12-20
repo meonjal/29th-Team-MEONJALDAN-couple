@@ -1,0 +1,34 @@
+{
+  "color": {
+    "$type": "color",
+    "pink": {
+      "50": { "$value": "#FFF0F4" },
+      "500": { "$value": "#FF4D7D" },
+      "700": { "$value": "#D62F5E" }
+    },
+    "gray": {
+      "0": { "$value": "#FFFFFF" },
+      "100": { "$value": "#F2F4F6" },
+      "500": { "$value": "#8B95A1" },
+      "900": { "$value": "#191F28" }
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "xs": { "$value": "4px" },
+    "sm": { "$value": "8px" },
+    "md": { "$value": "16px" },
+    "lg": { "$value": "24px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": "8px" },
+    "md": { "$value": "12px" },
+    "full": { "$value": "999px" }
+  },
+  "font-size": {
+    "$type": "dimension",
+    "body": { "$value": "16px" },
+    "title": { "$value": "22px" }
+  }
+}

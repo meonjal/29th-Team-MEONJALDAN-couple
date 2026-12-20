@@ -5,12 +5,6 @@
   "references": [
     {
       "path": "./apps/backend"
-    },
-    {
-      "path": "./apps/mobile"
-    },
-    {
-      "path": "./packages/api-client"
     }
   ],
   "compilerOptions": {}

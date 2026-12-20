@@ -10,12 +10,13 @@
 ## 개발과 운영
 
 - [백엔드 아키텍처](../apps/backend/docs/architecture.md) · [코드 작성 기준](../apps/backend/docs/coding-conventions.md) · [DB 설정](../apps/backend/docs/setup.md)
-- [모바일 개발](../apps/mobile/AGENTS.md) · [API 클라이언트](../packages/api-client/AGENTS.md)
+- [iOS 개발](../apps/ios/AGENTS.md) · [Android 개발](../apps/android/AGENTS.md) · [디자인 토큰](../packages/design-tokens/AGENTS.md)
 - [협업 규칙](../AGENTS.md#협업) · [GitHub Actions와 배포](deployment.md)
 
 ## ADR 목록
 
 - [0001. 레포 구조](adr/0001-repo-structure.md)
+- [0002. 커플 앱을 Swift·Kotlin 네이티브로 전환](adr/0002-native-apps.md)
 - [0002. 업무 모듈과 PostgreSQL 영속성](adr/0002-backend-persistence.md)
 - [0003. 사용자·관리자 API 실행 분리](adr/0003-api-entrypoints.md)
 - [0004. 맥 전용 couple 인프라와 배포 실행기](adr/0004-couple-onprem.md)
