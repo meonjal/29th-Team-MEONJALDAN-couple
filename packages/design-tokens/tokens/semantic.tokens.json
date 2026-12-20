@@ -1,13 +1,36 @@
 {
   "color": {
     "$type": "color",
+    "bg": {
+      "page": { "$value": "{color.neutral.100}" },
+      "surface": { "$value": "{color.neutral.0}" },
+      "muted": { "$value": "{color.neutral.200}" },
+      "inverse": { "$value": "{color.neutral.900}" },
+      "disabled": { "$value": "{color.neutral.300}" },
+      "nav-fade": { "$value": "{color.neutral.50}" }
+    },
     "background": {
-      "default": { "$value": "{color.gray.0}" },
-      "subtle": { "$value": "{color.gray.100}" }
+      "default": { "$value": "{color.neutral.0}" },
+      "subtle": { "$value": "{color.neutral.100}" }
     },
     "text": {
-      "primary": { "$value": "{color.gray.900}" },
-      "secondary": { "$value": "{color.gray.500}" }
+      "primary": { "$value": "{color.neutral.900}" },
+      "secondary": { "$value": "{color.neutral.600}" },
+      "title": { "$value": "{color.neutral.700}" },
+      "bubble": { "$value": "{color.periwinkle.400}" },
+      "inverse": { "$value": "{color.neutral.0}" }
+    },
+    "icon": {
+      "primary": { "$value": "{color.neutral.900}" },
+      "secondary": { "$value": "{color.neutral.500}" },
+      "inverse": { "$value": "{color.neutral.0}" },
+      "disabled": { "$value": "{color.neutral.300}" }
+    },
+    "badge": {
+      "unread": { "$value": "{color.red.500}" }
+    },
+    "shadow": {
+      "bubble": { "$value": "{color.black.alpha10}" }
     },
     "brand": {
       "default": { "$value": "{color.pink.500}" },
