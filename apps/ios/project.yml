@@ -35,6 +35,12 @@ targets:
         APIBaseURL: $(API_BASE_URL)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        UIAppFonts:
+          - MemomentKkukkukk.ttf
+          - Gaegu-Bold.ttf
+          - Pretendard-Regular.otf
+          - Pretendard-Medium.otf
+          - Pretendard-SemiBold.otf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.meonjaldan.couple

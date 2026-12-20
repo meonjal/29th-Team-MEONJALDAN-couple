@@ -1,16 +1,103 @@
 import APIClient
+import DesignSystem
 import Observation
 
-/// 서버 상태 확인. 테스트에서 가짜 구현으로 바꿀 수 있게 프로토콜로 둔다.
-public protocol HealthChecking: Sendable {
-  func status() async throws -> String
+public enum HomeHighlightType: String, Equatable, Sendable {
+  case diary = "DIARY"
+  case heart = "HEART"
 }
 
-public struct LiveHealthChecker: HealthChecking {
+public struct HomeHighlight: Equatable, Sendable {
+  public let type: HomeHighlightType
+  public let message: String
+  public let ctaLabel: String
+  public let targetId: String
+
+  public init(
+    type: HomeHighlightType,
+    message: String,
+    ctaLabel: String,
+    targetId: String
+  ) {
+    self.type = type
+    self.message = message
+    self.ctaLabel = ctaLabel
+    self.targetId = targetId
+  }
+}
+
+public struct HomeSummary: Equatable, Sendable {
+  public let myName: String
+  public let partnerName: String
+  public let daysTogether: Int
+  public let unreadNotificationCount: Int
+  public let myCharacterAssetKey: String
+  public let partnerCharacterAssetKey: String
+  public let latestHighlight: HomeHighlight?
+
+  public init(
+    myName: String,
+    partnerName: String,
+    daysTogether: Int,
+    unreadNotificationCount: Int,
+    myCharacterAssetKey: String,
+    partnerCharacterAssetKey: String,
+    latestHighlight: HomeHighlight?
+  ) {
+    self.myName = myName
+    self.partnerName = partnerName
+    self.daysTogether = daysTogether
+    self.unreadNotificationCount = unreadNotificationCount
+    self.myCharacterAssetKey = myCharacterAssetKey
+    self.partnerCharacterAssetKey = partnerCharacterAssetKey
+    self.latestHighlight = latestHighlight
+  }
+
+  public func clearingHighlight() -> HomeSummary {
+    HomeSummary(
+      myName: myName,
+      partnerName: partnerName,
+      daysTogether: daysTogether,
+      unreadNotificationCount: unreadNotificationCount,
+      myCharacterAssetKey: myCharacterAssetKey,
+      partnerCharacterAssetKey: partnerCharacterAssetKey,
+      latestHighlight: nil
+    )
+  }
+}
+
+/// 홈 요약 조회. 테스트에서 가짜 구현으로 바꿀 수 있게 프로토콜로 둔다.
+public protocol HomeFetching: Sendable {
+  func fetchHome() async throws -> HomeSummary
+}
+
+public struct LiveHomeFetcher: HomeFetching {
   public init() {}
 
-  public func status() async throws -> String {
-    try await HealthAPI.getHealth().status
+  public func fetchHome() async throws -> HomeSummary {
+    let response = try await HomeAPI.getHome().data
+    let highlight: HomeHighlight? = response.latestHighlight.map { item in
+      let type: HomeHighlightType =
+        switch item.type {
+        case .diary: .diary
+        case .heart: .heart
+        }
+      return HomeHighlight(
+        type: type,
+        message: item.message,
+        ctaLabel: item.ctaLabel,
+        targetId: item.targetId
+      )
+    }
+    return HomeSummary(
+      myName: response.myName,
+      partnerName: response.partnerName,
+      daysTogether: response.daysTogether,
+      unreadNotificationCount: response.unreadNotificationCount,
+      myCharacterAssetKey: response.myCharacterAssetKey,
+      partnerCharacterAssetKey: response.partnerCharacterAssetKey,
+      latestHighlight: highlight
+    )
   }
 }
 
@@ -18,25 +105,39 @@ public struct LiveHealthChecker: HealthChecking {
 @Observable
 public final class HomeViewModel {
   public enum State: Equatable {
-    case idle
     case loading
-    case loaded(String)
+    case loaded(HomeSummary)
     case failed
   }
 
-  public private(set) var state: State = .idle
-  private let healthChecker: HealthChecking
+  public private(set) var state: State = .loading
+  public private(set) var selectedTab: BottomNavTab = .home
+  private let fetcher: HomeFetching
 
-  public init(healthChecker: HealthChecking = LiveHealthChecker()) {
-    self.healthChecker = healthChecker
+  public init(fetcher: HomeFetching = LiveHomeFetcher()) {
+    self.fetcher = fetcher
   }
 
   public func load() async {
     state = .loading
     do {
-      state = .loaded(try await healthChecker.status())
+      state = .loaded(try await fetcher.fetchHome())
     } catch {
       state = .failed
     }
+  }
+
+  public func selectTab(_ tab: BottomNavTab) {
+    selectedTab = tab
+  }
+
+  /// 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다.
+  @discardableResult
+  public func consumeHighlight() -> HomeHighlight? {
+    guard case .loaded(let summary) = state, let highlight = summary.latestHighlight else {
+      return nil
+    }
+    state = .loaded(summary.clearingHighlight())
+    return highlight
   }
 }
