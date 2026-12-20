@@ -143,6 +143,64 @@
           "health"
         ]
       }
+    },
+    "/api/home": {
+      "get": {
+        "description": "홈 화면에 필요한 커플 이름, 함께한 일수(D+N), 미읽음 알림 개수, 캐릭터 에셋 키, 상대의 최신 미확인 소식 1건을 반환합니다. DB 및 인증 도입 전까지 임시 기본 데이터를 반환합니다.",
+        "operationId": "getHome",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "홈 요약 조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHomeApiResponse"
+                },
+                "examples": {
+                  "withHighlight": {
+                    "summary": "최신 소식 말풍선이 있는 홈 응답",
+                    "value": {
+                      "data": {
+                        "myName": "지민",
+                        "partnerName": "서준",
+                        "daysTogether": 128,
+                        "unreadNotificationCount": 2,
+                        "myCharacterAssetKey": "character_me",
+                        "partnerCharacterAssetKey": "character_partner",
+                        "latestHighlight": {
+                          "type": "DIARY",
+                          "message": "서준님이 오늘의 일기를 남겼어요",
+                          "ctaLabel": "읽기",
+                          "targetId": "diary-2026-12-20"
+                        }
+                      }
+                    }
+                  },
+                  "withoutHighlight": {
+                    "summary": "미확인 소식이 없는 홈 응답",
+                    "value": {
+                      "data": {
+                        "myName": "지민",
+                        "partnerName": "서준",
+                        "daysTogether": 128,
+                        "unreadNotificationCount": 0,
+                        "myCharacterAssetKey": "character_me",
+                        "partnerCharacterAssetKey": "character_partner",
+                        "latestHighlight": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "홈 요약 조회",
+        "tags": [
+          "home"
+        ]
+      }
     }
   },
   "info": {
@@ -237,6 +295,117 @@
         "description": "실패한 요청의 오류 정보입니다.",
         "required": [
           "error"
+        ]
+      },
+      "HomeHighlightResponse": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "DIARY",
+              "HEART"
+            ],
+            "example": "DIARY",
+            "description": "소식 유형 (DIARY: 일기, HEART: 마음 보내기)"
+          },
+          "message": {
+            "type": "string",
+            "example": "서준님이 오늘의 일기를 남겼어요",
+            "description": "말풍선에 표시할 안내 문구"
+          },
+          "ctaLabel": {
+            "type": "string",
+            "example": "읽기",
+            "description": "말풍선 바로가기 버튼 라벨"
+          },
+          "targetId": {
+            "type": "string",
+            "example": "diary-2026-12-20",
+            "description": "바로가기 진입 대상 식별자"
+          }
+        },
+        "description": "상대의 최신 미확인 소식 말풍선 항목",
+        "required": [
+          "type",
+          "message",
+          "ctaLabel",
+          "targetId"
+        ]
+      },
+      "GetHomeResponse": {
+        "type": "object",
+        "properties": {
+          "myName": {
+            "type": "string",
+            "example": "지민",
+            "description": "내 닉네임"
+          },
+          "partnerName": {
+            "type": "string",
+            "example": "서준",
+            "description": "상대방 닉네임"
+          },
+          "daysTogether": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 128,
+            "description": "함께한 일수 (D+N)"
+          },
+          "unreadNotificationCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2,
+            "description": "미읽음 알림 개수 (0이면 배지 미노출)"
+          },
+          "myCharacterAssetKey": {
+            "type": "string",
+            "example": "character_me",
+            "description": "내 메인 캐릭터 에셋 키"
+          },
+          "partnerCharacterAssetKey": {
+            "type": "string",
+            "example": "character_partner",
+            "description": "상대 캐릭터 에셋 키"
+          },
+          "latestHighlight": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HomeHighlightResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "상대의 최신 미확인 소식 1건 (없으면 null)"
+          }
+        },
+        "description": "홈 화면 요약 정보",
+        "required": [
+          "myName",
+          "partnerName",
+          "daysTogether",
+          "unreadNotificationCount",
+          "myCharacterAssetKey",
+          "partnerCharacterAssetKey",
+          "latestHighlight"
+        ]
+      },
+      "GetHomeApiResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "요청 처리 결과",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GetHomeResponse"
+              }
+            ]
+          }
+        },
+        "description": "홈 요약 조회 결과",
+        "required": [
+          "data"
         ]
       }
     }

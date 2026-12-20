@@ -1,5 +1,6 @@
 Package.swift
 Sources/APIs/HealthAPI.swift
+Sources/APIs/HomeAPI.swift
 Sources/Infrastructure/APIHelper.swift
 Sources/Infrastructure/APIs.swift
 Sources/Infrastructure/CodableHelper.swift
@@ -16,4 +17,7 @@ Sources/Infrastructure/Validation.swift
 Sources/Models/ApiErrorDetail.swift
 Sources/Models/ApiErrorResponse.swift
 Sources/Models/DeploymentResponseDto.swift
+Sources/Models/GetHomeApiResponse.swift
+Sources/Models/GetHomeResponse.swift
 Sources/Models/HealthResponseDto.swift
+Sources/Models/HomeHighlightResponse.swift

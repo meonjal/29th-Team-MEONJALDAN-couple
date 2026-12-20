@@ -1,4 +1,5 @@
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/apis/HealthApi.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/apis/HomeApi.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/ApiClient.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/AtomicBooleanAdapter.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/AtomicIntegerAdapter.kt
@@ -18,4 +19,7 @@ src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/UUID
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorDetail.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorResponse.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/DeploymentResponseDto.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/GetHomeApiResponse.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/GetHomeResponse.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/HealthResponseDto.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/HomeHighlightResponse.kt
