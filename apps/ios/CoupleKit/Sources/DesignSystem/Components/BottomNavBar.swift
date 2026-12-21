@@ -68,12 +68,6 @@ public struct BottomNavBar: View {
             .padding(.vertical, Tokens.spacingSm)
             .background(isSelected ? Tokens.colorBgSurface : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
-            .shadow(
-              color: isSelected ? Tokens.colorShadowBubble : Color.clear,
-              radius: 4,
-              x: 0,
-              y: 2
-            )
           }
           .buttonStyle(.plain)
           .accessibilityLabel(tab.title)
@@ -92,7 +86,6 @@ public struct BottomNavBar: View {
           .frame(width: 60, height: 60)
           .background(Tokens.colorBgInverse)
           .clipShape(Circle())
-          .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("기록 추가")
