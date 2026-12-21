@@ -91,9 +91,9 @@ public struct HomeView: View {
             size: 64,
             isPrimary: false
           )
-          Text(summary.partnerName)
-            .font(CoupleFont.font(.gaeguBold, size: Tokens.fontSizeSubhead))
-            .foregroundStyle(Tokens.colorTextSecondary)
+          Text("\(summary.partnerName)♥")
+            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeCaption))
+            .foregroundStyle(Tokens.colorTextTitle)
         }
 
         Spacer()
@@ -101,9 +101,9 @@ public struct HomeView: View {
         VStack(alignment: .trailing, spacing: Tokens.spacingXs) {
           Text("\(summary.myName) ♥ \(summary.partnerName)")
             .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
-            .foregroundStyle(Tokens.colorTextPrimary)
+            .foregroundStyle(Tokens.colorTextTitle)
           Text("함께한 지 D+\(summary.daysTogether)")
-            .font(CoupleFont.font(.gaeguBold, size: Tokens.fontSizeDisplay))
+            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeTitle))
             .foregroundStyle(Tokens.colorTextTitle)
         }
       }
@@ -112,7 +112,7 @@ public struct HomeView: View {
 
       Spacer()
 
-      VStack(spacing: Tokens.spacingMd) {
+      VStack(spacing: Tokens.spacingXs) {
         if let highlight = summary.latestHighlight {
           SpeechBubble(
             message: highlight.message,
@@ -127,7 +127,7 @@ public struct HomeView: View {
 
         CharacterAvatarView(
           assetKey: summary.myCharacterAssetKey,
-          size: 180,
+          size: 312,
           isPrimary: true
         )
       }

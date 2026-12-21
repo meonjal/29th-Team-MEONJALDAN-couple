@@ -34,7 +34,7 @@ public struct TopNavBar: View {
         Button(action: onNotificationTap) {
           ZStack(alignment: .bottomTrailing) {
             iconView(assetName: "ic_paw_alarm", fallbackSystemName: "pawprint.fill")
-              .foregroundStyle(Tokens.colorIconPrimary)
+              .foregroundStyle(Tokens.colorIconDisabled)
               .frame(width: 24, height: 24)
 
             if unreadNotificationCount > 0 {
@@ -52,7 +52,7 @@ public struct TopNavBar: View {
 
         Button(action: onMenuTap) {
           iconView(assetName: "ic_settings", fallbackSystemName: "gearshape.fill")
-            .foregroundStyle(Tokens.colorIconPrimary)
+            .foregroundStyle(Tokens.colorIconDisabled)
             .frame(width: 22, height: 22)
             .frame(width: Tokens.spacingLg, height: Tokens.spacingLg)
         }

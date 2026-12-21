@@ -43,15 +43,15 @@ public struct CharacterAvatarView: View {
     let cardHeight: CGFloat = 102
     let shape = RoundedRectangle(cornerRadius: Tokens.radiusXl)
 
-    return ZStack(alignment: .top) {
+    return ZStack(alignment: .center) {
       shape.fill(Tokens.colorBgPage)
 
       if let bundledImage = loadBundledImage(named: assetKey) {
         bundledImage
           .resizable()
           .scaledToFill()
-          .frame(width: cardWidth * 1.45, height: cardHeight * 1.45, alignment: .top)
-          .offset(y: Tokens.spacingXs)
+          .frame(width: 162, height: 162)
+          .offset(y: 46)
       } else {
         Image(systemName: "heart.circle.fill")
           .resizable()
