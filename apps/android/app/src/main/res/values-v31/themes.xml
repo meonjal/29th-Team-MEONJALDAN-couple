@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 이상: OS 스플래시 화면을 쓴다. 로고는 지름 192dp 원 안에 들어가야 잘리지 않는다. -->
+    <style name="Theme.Couple.Splash">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_android</item>
+    </style>
+</resources>
