@@ -1,17 +1,25 @@
 package com.meonjaldan.couple.feature.home
 
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
+import com.meonjaldan.couple.core.network.generated.apis.HomeApi
+import com.meonjaldan.couple.core.network.generated.models.GetHomeApiResponse
+import com.meonjaldan.couple.core.network.generated.models.GetHomeResponse
+import com.meonjaldan.couple.core.network.generated.models.HomeHighlightResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.Response
 
 private data class TrackedEvent(
     val name: String,
@@ -207,13 +215,15 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `FAB 클릭 시 현재 선택된 탭과 함께 home_fab_clicked가 발화된다`() {
+    fun `FAB 클릭 시 현재 선택된 탭과 함께 home_fab_clicked가 중복 없이 발화된다`() {
         val spy = SpyAnalyticsTracker()
         val viewModel = HomeViewModel(fetcher = { sampleSummary() }, analytics = spy)
 
-        viewModel.tapFab()
+        assertTrue(viewModel.tapFab())
+        assertFalse(viewModel.tapFab())
+        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Chevron)
         viewModel.selectTab(BottomNavTab.Record)
-        viewModel.tapFab()
+        assertTrue(viewModel.tapFab())
 
         val fabEvents = spy.events.filter { it.name == "home_fab_clicked" }
         assertEquals(
@@ -222,6 +232,17 @@ class HomeViewModelTest {
                 TrackedEvent(name = "home_fab_clicked", properties = mapOf("selected_tab" to "record")),
             ),
             fabEvents,
+        )
+
+        val chevronCloseEvents = spy.events.filter { it.name == "home_record_menu_closed" }
+        assertEquals(
+            listOf(
+                TrackedEvent(
+                    name = "home_record_menu_closed",
+                    properties = mapOf("close_method" to "chevron"),
+                ),
+            ),
+            chevronCloseEvents,
         )
     }
 
@@ -239,8 +260,10 @@ class HomeViewModelTest {
         viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Chevron)
         assertEquals(false, viewModel.isRecordMenuExpanded.value)
 
+        assertFalse(viewModel.selectRecordAction(HomeRecordAction.Write))
+
         viewModel.tapFab()
-        viewModel.selectRecordAction(HomeRecordAction.Doodle)
+        assertTrue(viewModel.selectRecordAction(HomeRecordAction.Doodle))
         assertEquals(false, viewModel.isRecordMenuExpanded.value)
 
         val closedEvents = spy.events.filter { it.name == "home_record_menu_closed" }
@@ -265,4 +288,64 @@ class HomeViewModelTest {
             actionEvents,
         )
     }
+
+    @Test
+    fun `취소 예외 발생 시 Failed로 전이되지 않는다`() {
+        val viewModel = HomeViewModel(fetcher = { throw CancellationException("cancelled") })
+
+        viewModel.load()
+
+        assertEquals(HomeUiState.Loading, viewModel.state.value)
+    }
+
+    @Test
+    fun `LiveHomeFetcher가 DIARY HEART null 응답을 도메인으로 정확히 변환한다`() =
+        runTest {
+            fun makeApi(highlight: HomeHighlightResponse?): HomeApi =
+                object : HomeApi {
+                    override suspend fun getHome(): Response<GetHomeApiResponse> =
+                        Response.success(
+                            GetHomeApiResponse(
+                                `data` =
+                                    GetHomeResponse(
+                                        myName = "지민",
+                                        partnerName = "서준",
+                                        daysTogether = 128,
+                                        unreadNotificationCount = 1,
+                                        myCharacterAssetKey = "character_me",
+                                        partnerCharacterAssetKey = "character_partner",
+                                        latestHighlight = highlight,
+                                    ),
+                            ),
+                        )
+                }
+
+            val diary =
+                LiveHomeFetcher(
+                    makeApi(
+                        HomeHighlightResponse(
+                            type = HomeHighlightResponse.Type.DIARY,
+                            message = "일기",
+                            ctaLabel = "읽기",
+                            targetId = "d-1",
+                        ),
+                    ),
+                ).fetchHome()
+            val heart =
+                LiveHomeFetcher(
+                    makeApi(
+                        HomeHighlightResponse(
+                            type = HomeHighlightResponse.Type.HEART,
+                            message = "마음",
+                            ctaLabel = "나도 보내기",
+                            targetId = "h-1",
+                        ),
+                    ),
+                ).fetchHome()
+            val empty = LiveHomeFetcher(makeApi(null)).fetchHome()
+
+            assertEquals(HomeHighlightType.DIARY, diary.latestHighlight?.type)
+            assertEquals(HomeHighlightType.HEART, heart.latestHighlight?.type)
+            assertNull(empty.latestHighlight)
+        }
 }

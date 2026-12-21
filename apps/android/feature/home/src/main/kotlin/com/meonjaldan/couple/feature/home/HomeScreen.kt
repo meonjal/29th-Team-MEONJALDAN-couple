@@ -1,5 +1,6 @@
 package com.meonjaldan.couple.feature.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
@@ -78,13 +80,15 @@ fun HomeRoute(
             onSelectTab(tab)
         },
         onFabTap = {
-            viewModel.tapFab()
-            onFabTap()
+            if (viewModel.tapFab()) {
+                onFabTap()
+            }
         },
         onCloseRecordMenu = viewModel::closeRecordMenu,
         onRecordAction = { action ->
-            viewModel.selectRecordAction(action)
-            onRecordAction(action)
+            if (viewModel.selectRecordAction(action)) {
+                onRecordAction(action)
+            }
         },
         onHighlightTap = {
             viewModel.consumeHighlight()?.let(onHighlightTap)
@@ -151,6 +155,10 @@ fun HomeScreen(
             )
         }
 
+        BackHandler(enabled = isRecordMenuExpanded) {
+            onCloseRecordMenu(HomeRecordMenuCloseMethod.Dim)
+        }
+
         AnimatedVisibility(
             visible = isRecordMenuExpanded,
             enter = fadeIn(),
@@ -174,9 +182,11 @@ private fun HomeRecordSpeedDialOverlay(
             Modifier
                 .fillMaxSize()
                 .background(Tokens.colorBgDim)
+                .semantics { contentDescription = "기록 메뉴 닫기" }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    role = Role.Button,
                     onClick = { onDismiss(HomeRecordMenuCloseMethod.Dim) },
                 ),
         contentAlignment = Alignment.BottomEnd,
@@ -315,6 +325,8 @@ private fun HomeLoadedContent(
                     fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
                     fontSize = Tokens.fontSizeSubtitle,
                     color = Tokens.colorTextTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "함께한 지 D+${summary.daysTogether}",
@@ -322,6 +334,8 @@ private fun HomeLoadedContent(
                     fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
                     fontSize = Tokens.fontSizeTitle,
                     color = Tokens.colorTextTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -330,7 +344,7 @@ private fun HomeLoadedContent(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy((-12).dp),
+            verticalArrangement = Arrangement.spacedBy(-Tokens.spacingCompact),
         ) {
             val highlight = summary.latestHighlight
             if (highlight != null) {
@@ -352,6 +366,7 @@ private fun HomeLoadedContent(
                         message = " ",
                         ctaLabel = " ",
                         onCtaTap = {},
+                        ctaEnabled = false,
                     )
                 }
             }

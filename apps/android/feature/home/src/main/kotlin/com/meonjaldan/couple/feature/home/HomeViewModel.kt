@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
 import com.meonjaldan.couple.core.network.generated.apis.HomeApi
 import com.meonjaldan.couple.core.network.generated.models.HomeHighlightResponse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -109,31 +111,35 @@ class HomeViewModel(
     val isRecordMenuExpanded: StateFlow<Boolean> = _isRecordMenuExpanded.asStateFlow()
 
     private var hasTrackedHomeViewed = false
+    private var loadJob: Job? = null
 
     fun load() {
-        viewModelScope.launch {
-            _state.value = HomeUiState.Loading
-            _state.value =
-                runCatching { fetcher.fetchHome() }
-                    .fold(
-                        onSuccess = { summary ->
-                            if (!hasTrackedHomeViewed) {
-                                hasTrackedHomeViewed = true
-                                analytics.track(
-                                    event = "home_viewed",
-                                    properties =
-                                        mapOf(
-                                            "days_together" to summary.daysTogether.toString(),
-                                            "has_highlight" to (summary.latestHighlight != null).toString(),
-                                            "unread_notification_count" to summary.unreadNotificationCount.toString(),
-                                        ),
-                                )
-                            }
-                            HomeUiState.Loaded(summary)
-                        },
-                        onFailure = { HomeUiState.Failed },
-                    )
-        }
+        loadJob?.cancel()
+        loadJob =
+            viewModelScope.launch {
+                _state.value = HomeUiState.Loading
+                _state.value =
+                    try {
+                        val summary = fetcher.fetchHome()
+                        if (!hasTrackedHomeViewed) {
+                            hasTrackedHomeViewed = true
+                            analytics.track(
+                                event = "home_viewed",
+                                properties =
+                                    mapOf(
+                                        "days_together" to summary.daysTogether.toString(),
+                                        "has_highlight" to (summary.latestHighlight != null).toString(),
+                                        "unread_notification_count" to summary.unreadNotificationCount.toString(),
+                                    ),
+                            )
+                        }
+                        HomeUiState.Loaded(summary)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        HomeUiState.Failed
+                    }
+            }
     }
 
     fun selectTab(tab: BottomNavTab) {
@@ -145,12 +151,14 @@ class HomeViewModel(
         )
     }
 
-    fun tapFab() {
+    fun tapFab(): Boolean {
+        if (_isRecordMenuExpanded.value) return false
         _isRecordMenuExpanded.value = true
         analytics.track(
             event = "home_fab_clicked",
             properties = mapOf("selected_tab" to _selectedTab.value.analyticsValue),
         )
+        return true
     }
 
     fun closeRecordMenu(method: HomeRecordMenuCloseMethod = HomeRecordMenuCloseMethod.Chevron) {
@@ -162,12 +170,14 @@ class HomeViewModel(
         )
     }
 
-    fun selectRecordAction(action: HomeRecordAction) {
+    fun selectRecordAction(action: HomeRecordAction): Boolean {
+        if (!_isRecordMenuExpanded.value) return false
         _isRecordMenuExpanded.value = false
         analytics.track(
             event = "home_record_action_selected",
             properties = mapOf("action" to action.analyticsValue),
         )
+        return true
     }
 
     /** 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다. */

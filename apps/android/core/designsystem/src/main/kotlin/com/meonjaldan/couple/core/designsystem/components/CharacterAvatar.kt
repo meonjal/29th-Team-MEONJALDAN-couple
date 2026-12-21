@@ -61,7 +61,7 @@ fun CharacterAvatar(
                     .size(width = 67.dp, height = 102.dp)
                     .clip(cardShape)
                     .background(Tokens.colorBgPage)
-                    .border(width = 2.dp, color = Tokens.colorGray900, shape = cardShape),
+                    .border(width = 2.dp, color = Tokens.colorIconPrimary, shape = cardShape),
             contentAlignment = Alignment.Center,
         ) {
             if (resId != 0) {

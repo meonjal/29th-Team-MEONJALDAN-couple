@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
@@ -32,6 +33,7 @@ fun SpeechBubble(
     ctaLabel: String,
     onCtaTap: () -> Unit,
     modifier: Modifier = Modifier,
+    ctaEnabled: Boolean = true,
 ) {
     val messageFont = rememberCoupleFontFamily(CoupleFontFamily.GaeguBold)
     val ctaFont = rememberCoupleFontFamily(CoupleFontFamily.MemomentKkukkukk)
@@ -39,7 +41,7 @@ fun SpeechBubble(
     val ctaShape =
         remember {
             WobblyRoundedRectShape(
-                cornerRadius = 13.dp,
+                cornerRadius = Tokens.radiusFull,
                 amplitude = 0.65.dp,
                 wavelength = 5.5.dp,
                 seed = 2.7f,
@@ -72,18 +74,22 @@ fun SpeechBubble(
                 fontSize = Tokens.fontSizeBody,
                 color = Tokens.colorTextBubble,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = Tokens.spacingSm).weight(1f, fill = false),
             )
 
+            val ctaModifier =
+                Modifier
+                    .defaultMinSize(minWidth = 45.dp, minHeight = 26.dp)
+                    .clip(ctaShape)
+                    .background(Tokens.colorBgInverse)
+                    .border(width = 1.dp, color = Tokens.colorBgInverse, shape = ctaShape)
+                    .let { base ->
+                        if (ctaEnabled) base.clickable(role = Role.Button, onClick = onCtaTap) else base
+                    }.padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs)
+
             Box(
-                modifier =
-                    Modifier
-                        .defaultMinSize(minWidth = 45.dp, minHeight = 26.dp)
-                        .clip(ctaShape)
-                        .background(Tokens.colorBgInverse)
-                        .border(width = 1.dp, color = Tokens.colorGray900, shape = ctaShape)
-                        .clickable(role = Role.Button, onClick = onCtaTap)
-                        .padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs),
+                modifier = ctaModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

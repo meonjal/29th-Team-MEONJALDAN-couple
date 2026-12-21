@@ -21,7 +21,7 @@ import kotlin.math.sin
 /**
  * Figma `Texture` 이펙트의 손그림 울퉁불퉁한 테두리를 결정적(deterministic) 경로로 재현하는 둥근 사각형 Shape.
  */
-class WobblyRoundedRectShape(
+data class WobblyRoundedRectShape(
     private val cornerRadius: Dp,
     private val amplitude: Dp = 1.dp,
     private val wavelength: Dp = 6.5.dp,
@@ -36,7 +36,10 @@ class WobblyRoundedRectShape(
             return Outline.Generic(Path())
         }
 
-        val radiusPx = with(density) { min(cornerRadius.toPx(), min(size.width, size.height) / 2f) }
+        val radiusPx =
+            with(density) {
+                cornerRadius.toPx().coerceIn(0f, min(size.width, size.height) / 2f)
+            }
         val ampPx = with(density) { amplitude.toPx() }
         val wavePx = with(density) { max(wavelength.toPx(), 1f) }
         val stepPx = with(density) { 2.5.dp.toPx() }
