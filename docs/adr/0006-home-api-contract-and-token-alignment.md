@@ -27,7 +27,7 @@
 
 - `packages/design-tokens/tokens/`에 Figma `콩닥` Variables를 반영해 `pnpm tokens:generate`로 `Tokens.swift`/`Tokens.kt`를 자동 생성하고, 공용 컴포넌트는 `packages/design-tokens/components/*.md` 명세를 선행한다.
 - **소형 고정 UI 에셋(폰트·아이콘 SVG)** 은 `packages/design-tokens/assets/`(SSOT)에서 `pnpm assets:generate`로 iOS·Android 번들에 자동 동기화한다.
-- **대용량·동적 에셋(캐릭터 PNG·3D GLB)** 은 Cloudflare R2(`kongdak-assets`, `https://kongdak-cdn.meonjal.app`)에서 `CoupleRemoteImage`로 디스크·메모리 캐시와 함께 원격 로드한다.
+- **대용량·동적 에셋(캐릭터 PNG·3D 모델)** 은 Cloudflare R2(`kongdak-assets`, `https://kongdak-cdn.meonjal.app`)에서 `CoupleRemoteImage`로 디스크·메모리 캐시와 함께 원격 로드한다.
 
 ## 결과
 

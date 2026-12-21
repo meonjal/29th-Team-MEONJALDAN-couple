@@ -11,10 +11,13 @@ Cloudflare R2 (`kongdak-assets`, 기본 도메인 `https://kongdak-cdn.meonjal.a
 
 - 기본 베이스 URL: `https://kongdak-cdn.meonjal.app` (iOS는 `Info.plist`의 `AssetCDNBaseURL`로 오버라이드 가능)
 - 절대 URL 입력: `https://` 스킴 + 허용된 CDN 호스트와 일치할 때만 허용 (`http://` 및 외부 임의 호스트 거부)
-- 상대 키 매핑:
+- 상대 키 매핑 (이미지 `url` / `resolveUrl`):
   - `character_me` → `characters/bunny/avatar.png`
   - `character_partner` → `characters/cat/avatar.png`
   - 그 외 상대 경로는 앞뒤 `/` 제거 후 베이스 URL과 결합 (빈 경로는 `nil` / `null`)
+- 상대 키 매핑 (3D 모델 `modelUrl` / `resolveModelUrl`):
+  - `character_me` → `characters/bunny/model-v1.bin`
+  - `character_partner` → `characters/cat/model-v1.bin`
 
 ## 캐시 & 안전 정책
 
