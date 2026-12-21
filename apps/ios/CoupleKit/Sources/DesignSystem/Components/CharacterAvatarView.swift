@@ -32,7 +32,9 @@ public struct CharacterAvatarView: View {
           .scaledToFit()
           .frame(width: size, height: size)
       } placeholder: {
-        EmptyView()
+        // EmptyView에서는 CoupleRemoteImage의 `.task`가 실행되지 않아 이미지를 받지 못한다.
+        Color.clear
+          .frame(width: size, height: size)
       }
       .opacity(is3DReady ? 0 : 1)
 
