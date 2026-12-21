@@ -348,4 +348,28 @@ class HomeViewModelTest {
             assertEquals(HomeHighlightType.HEART, heart.latestHighlight?.type)
             assertNull(empty.latestHighlight)
         }
+
+    @Test
+    fun `loadIfNeeded는 이미 Loaded면 재요청하지 않고 Failed일 때는 재시도한다`() {
+        var calls = 0
+        val summary = sampleSummary()
+        val viewModel =
+            HomeViewModel(
+                fetcher = {
+                    calls++
+                    if (calls == 1) error("temporary failure") else summary
+                },
+            )
+
+        viewModel.loadIfNeeded()
+        assertEquals(1, calls)
+        assertEquals(HomeUiState.Failed, viewModel.state.value)
+
+        viewModel.loadIfNeeded()
+        assertEquals(2, calls)
+        assertEquals(HomeUiState.Loaded(summary), viewModel.state.value)
+
+        viewModel.loadIfNeeded()
+        assertEquals(2, calls)
+    }
 }

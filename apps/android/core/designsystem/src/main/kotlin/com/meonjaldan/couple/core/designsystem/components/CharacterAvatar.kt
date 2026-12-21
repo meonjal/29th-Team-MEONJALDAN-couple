@@ -34,8 +34,6 @@ fun CharacterAvatar(
     modifier: Modifier = Modifier,
     isPrimary: Boolean = true,
 ) {
-    val remoteBitmap = rememberRemoteImageBitmap(assetKey)
-
     if (!isPrimary) {
         val cardShape =
             remember {
@@ -55,7 +53,16 @@ fun CharacterAvatar(
                     .border(width = 2.dp, color = Tokens.colorIconPrimary, shape = cardShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (remoteBitmap != null) {
+            CoupleRemoteImage(
+                assetKey = assetKey,
+                placeholder = {
+                    FallbackFaceIcon(
+                        color = Tokens.colorIconSecondary,
+                        size = 34.dp,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                },
+            ) { remoteBitmap ->
                 Image(
                     bitmap = remoteBitmap,
                     contentDescription = null,
@@ -65,45 +72,42 @@ fun CharacterAvatar(
                             .size(162.dp)
                             .offset(y = 46.dp),
                 )
-            } else {
-                FallbackFaceIcon(
-                    color = Tokens.colorIconSecondary,
-                    size = 34.dp,
-                    modifier = Modifier.align(Alignment.Center),
-                )
             }
         }
         return
     }
 
-    if (remoteBitmap != null) {
+    CoupleRemoteImage(
+        assetKey = assetKey,
+        placeholder = {
+            Box(
+                modifier =
+                    modifier
+                        .size(size)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = CircleShape,
+                            ambientColor = Tokens.colorShadowBubble,
+                            spotColor = Tokens.colorShadowBubble,
+                        ).background(
+                            color = Tokens.colorBgSurface,
+                            shape = CircleShape,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                FallbackFaceIcon(
+                    color = Tokens.colorTextBubble,
+                    size = size * 0.44f,
+                )
+            }
+        },
+    ) { remoteBitmap ->
         Image(
             bitmap = remoteBitmap,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = modifier.size(size),
         )
-    } else {
-        Box(
-            modifier =
-                modifier
-                    .size(size)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = CircleShape,
-                        ambientColor = Tokens.colorShadowBubble,
-                        spotColor = Tokens.colorShadowBubble,
-                    ).background(
-                        color = Tokens.colorBgSurface,
-                        shape = CircleShape,
-                    ),
-            contentAlignment = Alignment.Center,
-        ) {
-            FallbackFaceIcon(
-                color = Tokens.colorTextBubble,
-                size = size * 0.44f,
-            )
-        }
     }
 }
 
