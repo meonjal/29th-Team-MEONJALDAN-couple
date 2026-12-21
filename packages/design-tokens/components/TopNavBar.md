@@ -26,6 +26,6 @@
 | ----------- | ------------------------------------------ |
 | 배경        | 투명 (상위 `color.bg.page` 위 배치)        |
 | 로고 심볼   | `ic_logo` (`40×40`, 원본 컬러)             |
-| 아이콘      | `color.icon.primary`                       |
+| 아이콘      | `color.icon.disabled`                      |
 | 미읽음 배지 | `color.badge.unread`, 원형 (`radius.full`) |
 | 아이콘 간격 | `spacing.md`                               |
