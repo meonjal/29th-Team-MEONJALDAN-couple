@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,14 +69,15 @@ fun CharacterAvatar(
                     )
                 },
             ) { remoteBitmap ->
+                // 카드(67×102)보다 크게 그려 잘라낸다. `size`는 카드 크기로 줄어들어 얼굴이 작아진다.
                 Image(
                     bitmap = remoteBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier =
                         Modifier
-                            .size(162.dp)
-                            .offset(y = 46.dp),
+                            .offset(y = 46.dp)
+                            .requiredSize(162.dp),
                 )
             }
         }

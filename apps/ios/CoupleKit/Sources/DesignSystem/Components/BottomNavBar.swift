@@ -45,7 +45,7 @@ public struct BottomNavBar: View {
 
   public var body: some View {
     HStack(spacing: Tokens.spacingCompact) {
-      HStack(spacing: Tokens.spacingXs) {
+      HStack(spacing: 0) {
         ForEach(BottomNavTab.allCases, id: \.self) { tab in
           let isSelected = tab == selectedTab
           Button {
@@ -57,15 +57,16 @@ public struct BottomNavBar: View {
                 fallbackSystemName: tab.fallbackSystemImageName(isSelected: isSelected)
               )
               .foregroundStyle(isSelected ? Tokens.colorIconPrimary : Tokens.colorIconSecondary)
-              .frame(width: 22, height: 22)
+              .frame(width: 24, height: 24)
 
               Text(tab.title)
                 .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeXs))
+                .tracking(-0.02 * Tokens.fontSizeXs)
                 .foregroundStyle(isSelected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
+                .frame(minHeight: 14)
             }
-            .frame(minWidth: Tokens.spacingXl)
-            .padding(.horizontal, Tokens.spacingLg)
-            .padding(.vertical, Tokens.spacingSm)
+            .padding(.horizontal, Tokens.spacingXl)
+            .frame(minHeight: 52)
             .background(isSelected ? Tokens.colorBgSurface : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
@@ -91,19 +92,17 @@ public struct BottomNavBar: View {
       .buttonStyle(.plain)
       .accessibilityLabel("기록 추가")
     }
-    .padding(.horizontal, Tokens.spacingMl)
-    .padding(.top, Tokens.spacingCompact)
-    .padding(.bottom, Tokens.spacingMd)
+    .padding(.horizontal, Tokens.spacingCompact)
+    .padding(.vertical, Tokens.spacingSm)
     .background(
       LinearGradient(
         colors: [
-          Tokens.colorBgNavFade.opacity(0.66),
+          Tokens.colorBgNavFade.opacity(0),
           Tokens.colorBgNavFade,
         ],
         startPoint: .top,
         endPoint: .bottom
       )
-      .ignoresSafeArea(edges: .bottom)
     )
   }
 }

@@ -216,8 +216,8 @@ public struct HomeView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("기록 메뉴 닫기")
       }
-      .padding(.trailing, Tokens.spacingMl)
-      .padding(.bottom, Tokens.spacingMd)
+      .padding(.trailing, Tokens.spacingCompact)
+      .padding(.bottom, Tokens.spacingSm)
     }
   }
 

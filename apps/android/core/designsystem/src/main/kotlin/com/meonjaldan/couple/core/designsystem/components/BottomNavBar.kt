@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
 import com.meonjaldan.couple.core.designsystem.R
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
@@ -53,7 +55,7 @@ fun BottomNavBar(
         Brush.verticalGradient(
             colors =
                 listOf(
-                    Tokens.colorBgNavFade.copy(alpha = 0.66f),
+                    Tokens.colorBgNavFade.copy(alpha = 0f),
                     Tokens.colorBgNavFade,
                 ),
         )
@@ -62,14 +64,9 @@ fun BottomNavBar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(gradient)
                 .navigationBarsPadding()
-                .padding(
-                    start = Tokens.spacingMl,
-                    end = Tokens.spacingMl,
-                    top = Tokens.spacingCompact,
-                    bottom = Tokens.spacingMd,
-                ),
+                .background(gradient)
+                .padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -78,7 +75,6 @@ fun BottomNavBar(
                     .clip(RoundedCornerShape(Tokens.radiusFull))
                     .background(Tokens.colorBgMuted)
                     .padding(Tokens.spacingXs),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomNavTab.entries.forEach { tab ->
@@ -94,11 +90,11 @@ fun BottomNavBar(
                 Column(
                     modifier =
                         tabModifier
-                            .defaultMinSize(minWidth = Tokens.spacingXl)
+                            .defaultMinSize(minHeight = 52.dp)
                             .clickable(role = Role.Tab) { onSelectTab(tab) }
-                            .padding(horizontal = Tokens.spacingLg, vertical = Tokens.spacingSm),
+                            .padding(horizontal = Tokens.spacingXl),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs, Alignment.CenterVertically),
                 ) {
                     val iconRes =
                         when (tab) {
@@ -109,13 +105,15 @@ fun BottomNavBar(
                         painter = painterResource(id = iconRes),
                         contentDescription = null,
                         tint = iconColor,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                     Text(
                         text = tab.title,
                         fontFamily = labelFont,
                         fontWeight = CoupleFontFamily.PretendardMedium.defaultWeight,
                         fontSize = Tokens.fontSizeXs,
+                        lineHeight = 14.sp,
+                        letterSpacing = (-0.02).em,
                         color = textColor,
                     )
                 }

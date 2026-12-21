@@ -195,7 +195,7 @@ private fun HomeRecordSpeedDialOverlay(
             modifier =
                 Modifier
                     .navigationBarsPadding()
-                    .padding(end = Tokens.spacingMl, bottom = Tokens.spacingMd),
+                    .padding(end = Tokens.spacingCompact, bottom = Tokens.spacingSm),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Tokens.spacingCompact),
         ) {
