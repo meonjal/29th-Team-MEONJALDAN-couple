@@ -69,7 +69,7 @@ fun TopNavBar(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_paw_alarm),
                     contentDescription = null,
-                    tint = Tokens.colorIconPrimary,
+                    tint = Tokens.colorIconDisabled,
                     modifier = Modifier.size(24.dp),
                 )
                 if (unreadNotificationCount > 0) {
@@ -95,7 +95,7 @@ fun TopNavBar(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_settings),
                     contentDescription = null,
-                    tint = Tokens.colorIconPrimary,
+                    tint = Tokens.colorIconDisabled,
                     modifier = Modifier.size(22.dp),
                 )
             }

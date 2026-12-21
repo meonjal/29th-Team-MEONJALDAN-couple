@@ -145,7 +145,6 @@ private fun HomeLoadedContent(
     onHighlightTap: () -> Unit,
 ) {
     val titleFont = rememberCoupleFontFamily(CoupleFontFamily.MemomentKkukkukk)
-    val accentFont = rememberCoupleFontFamily(CoupleFontFamily.GaeguBold)
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -168,11 +167,11 @@ private fun HomeLoadedContent(
                     isPrimary = false,
                 )
                 Text(
-                    text = summary.partnerName,
-                    fontFamily = accentFont,
-                    fontWeight = CoupleFontFamily.GaeguBold.defaultWeight,
-                    fontSize = Tokens.fontSizeSubhead,
-                    color = Tokens.colorTextSecondary,
+                    text = "${summary.partnerName}♥",
+                    fontFamily = titleFont,
+                    fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
+                    fontSize = Tokens.fontSizeCaption,
+                    color = Tokens.colorTextTitle,
                 )
             }
 
@@ -187,13 +186,13 @@ private fun HomeLoadedContent(
                     fontFamily = titleFont,
                     fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
                     fontSize = Tokens.fontSizeSubtitle,
-                    color = Tokens.colorTextPrimary,
+                    color = Tokens.colorTextTitle,
                 )
                 Text(
                     text = "함께한 지 D+${summary.daysTogether}",
-                    fontFamily = accentFont,
-                    fontWeight = CoupleFontFamily.GaeguBold.defaultWeight,
-                    fontSize = Tokens.fontSizeDisplay,
+                    fontFamily = titleFont,
+                    fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
+                    fontSize = Tokens.fontSizeTitle,
                     color = Tokens.colorTextTitle,
                 )
             }
@@ -203,7 +202,7 @@ private fun HomeLoadedContent(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Tokens.spacingMd),
+            verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
         ) {
             summary.latestHighlight?.let { highlight ->
                 SpeechBubble(
@@ -216,7 +215,7 @@ private fun HomeLoadedContent(
 
             CharacterAvatar(
                 assetKey = summary.myCharacterAssetKey,
-                size = 180.dp,
+                size = 312.dp,
                 isPrimary = true,
             )
         }

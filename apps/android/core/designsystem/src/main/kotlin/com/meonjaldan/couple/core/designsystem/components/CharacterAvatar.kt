@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,9 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -58,23 +55,17 @@ fun CharacterAvatar(
                     .clip(cardShape)
                     .background(Tokens.colorBgPage)
                     .border(width = 2.dp, color = Tokens.colorGray900, shape = cardShape),
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = Alignment.Center,
         ) {
             if (resId != 0) {
                 Image(
                     painter = painterResource(id = resId),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
                     modifier =
                         Modifier
-                            .fillMaxSize()
-                            .offset(y = Tokens.spacingXs)
-                            .graphicsLayer {
-                                scaleX = 1.45f
-                                scaleY = 1.45f
-                                transformOrigin = TransformOrigin(0.5f, 0.1f)
-                            },
+                            .size(162.dp)
+                            .offset(y = 46.dp),
                 )
             } else {
                 FallbackFaceIcon(
