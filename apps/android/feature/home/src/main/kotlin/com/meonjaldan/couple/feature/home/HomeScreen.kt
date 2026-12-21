@@ -19,6 +19,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
@@ -204,13 +206,28 @@ private fun HomeLoadedContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
         ) {
-            summary.latestHighlight?.let { highlight ->
+            val highlight = summary.latestHighlight
+            if (highlight != null) {
                 SpeechBubble(
                     message = highlight.message,
                     ctaLabel = highlight.ctaLabel,
                     onCtaTap = onHighlightTap,
                     modifier = Modifier.padding(horizontal = Tokens.spacingMl),
                 )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(horizontal = Tokens.spacingMl)
+                            .alpha(0f)
+                            .clearAndSetSemantics {},
+                ) {
+                    SpeechBubble(
+                        message = " ",
+                        ctaLabel = " ",
+                        onCtaTap = {},
+                    )
+                }
             }
 
             CharacterAvatar(
