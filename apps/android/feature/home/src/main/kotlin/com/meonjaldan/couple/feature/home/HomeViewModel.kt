@@ -80,6 +80,7 @@ sealed interface HomeUiState {
 
 class HomeViewModel(
     private val fetcher: HomeFetcher,
+    private val analytics: AnalyticsTracker = NoopAnalyticsTracker,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -87,20 +88,48 @@ class HomeViewModel(
     private val _selectedTab = MutableStateFlow(BottomNavTab.Home)
     val selectedTab: StateFlow<BottomNavTab> = _selectedTab.asStateFlow()
 
+    private var hasTrackedHomeViewed = false
+
     fun load() {
         viewModelScope.launch {
             _state.value = HomeUiState.Loading
             _state.value =
                 runCatching { fetcher.fetchHome() }
                     .fold(
-                        onSuccess = { HomeUiState.Loaded(it) },
+                        onSuccess = { summary ->
+                            if (!hasTrackedHomeViewed) {
+                                hasTrackedHomeViewed = true
+                                analytics.track(
+                                    event = "home_viewed",
+                                    properties =
+                                        mapOf(
+                                            "days_together" to summary.daysTogether.toString(),
+                                            "has_highlight" to (summary.latestHighlight != null).toString(),
+                                            "unread_notification_count" to summary.unreadNotificationCount.toString(),
+                                        ),
+                                )
+                            }
+                            HomeUiState.Loaded(summary)
+                        },
                         onFailure = { HomeUiState.Failed },
                     )
         }
     }
 
     fun selectTab(tab: BottomNavTab) {
+        if (tab == _selectedTab.value) return
         _selectedTab.value = tab
+        analytics.track(
+            event = "home_tab_selected",
+            properties = mapOf("tab" to tab.analyticsValue),
+        )
+    }
+
+    fun tapFab() {
+        analytics.track(
+            event = "home_fab_clicked",
+            properties = mapOf("selected_tab" to _selectedTab.value.analyticsValue),
+        )
     }
 
     /** 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다. */
@@ -108,6 +137,21 @@ class HomeViewModel(
         val current = _state.value as? HomeUiState.Loaded ?: return null
         val highlight = current.summary.latestHighlight ?: return null
         _state.value = HomeUiState.Loaded(current.summary.copy(latestHighlight = null))
+        analytics.track(
+            event = "highlight_bubble_clicked",
+            properties =
+                mapOf(
+                    "highlight_type" to highlight.type.name.lowercase(),
+                    "target_id" to highlight.targetId,
+                ),
+        )
         return highlight
     }
 }
+
+private val BottomNavTab.analyticsValue: String
+    get() =
+        when (this) {
+            BottomNavTab.Home -> "home"
+            BottomNavTab.Record -> "record"
+        }

@@ -1,7 +1,7 @@
 package com.meonjaldan.couple.core.designsystem.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
@@ -31,10 +31,14 @@ fun SpeechBubble(
     onCtaTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bodyFont = rememberCoupleFontFamily(CoupleFontFamily.PretendardMedium)
+    val messageFont = rememberCoupleFontFamily(CoupleFontFamily.GaeguBold)
+    val ctaFont = rememberCoupleFontFamily(CoupleFontFamily.PretendardMedium)
+    val ctaShape = RoundedCornerShape(Tokens.radiusFull)
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
     ) {
         Row(
             modifier =
@@ -52,8 +56,8 @@ fun SpeechBubble(
         ) {
             Text(
                 text = message,
-                fontFamily = bodyFont,
-                fontWeight = CoupleFontFamily.PretendardMedium.defaultWeight,
+                fontFamily = messageFont,
+                fontWeight = CoupleFontFamily.GaeguBold.defaultWeight,
                 fontSize = Tokens.fontSizeSubhead,
                 color = Tokens.colorTextBubble,
                 modifier = Modifier.weight(1f, fill = false),
@@ -62,33 +66,51 @@ fun SpeechBubble(
             Box(
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(Tokens.radiusFull))
-                        .background(Tokens.colorBgMuted)
+                        .clip(ctaShape)
+                        .background(Tokens.colorBgInverse)
+                        .border(width = 1.dp, color = Tokens.colorGray900, shape = ctaShape)
                         .clickable(role = Role.Button, onClick = onCtaTap)
                         .padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = ctaLabel,
-                    fontFamily = bodyFont,
+                    fontFamily = ctaFont,
                     fontWeight = CoupleFontFamily.PretendardMedium.defaultWeight,
                     fontSize = Tokens.fontSizeCaption,
-                    color = Tokens.colorTextPrimary,
+                    color = Tokens.colorTextInverse,
                     maxLines = 1,
                     softWrap = false,
                 )
             }
         }
 
-        Canvas(modifier = Modifier.size(width = Tokens.spacingCompact, height = Tokens.spacingSm)) {
-            val tail =
-                Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width / 2f, size.height)
-                    close()
-                }
-            drawPath(path = tail, color = Tokens.colorBgSurface)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(8.dp)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Tokens.colorShadowBubble,
+                            spotColor = Tokens.colorShadowBubble,
+                        ).background(Tokens.colorBgSurface, CircleShape),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(5.dp)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Tokens.colorShadowBubble,
+                            spotColor = Tokens.colorShadowBubble,
+                        ).background(Tokens.colorBgSurface, CircleShape),
+            )
         }
     }
 }

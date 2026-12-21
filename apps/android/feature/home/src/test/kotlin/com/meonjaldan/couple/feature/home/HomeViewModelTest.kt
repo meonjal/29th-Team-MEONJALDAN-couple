@@ -9,8 +9,25 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+
+private data class TrackedEvent(
+    val name: String,
+    val properties: Map<String, String>,
+)
+
+private class SpyAnalyticsTracker : AnalyticsTracker {
+    val events = mutableListOf<TrackedEvent>()
+
+    override fun track(
+        event: String,
+        properties: Map<String, String>,
+    ) {
+        events += TrackedEvent(event, properties)
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -41,7 +58,7 @@ class HomeViewModelTest {
 
     @Test
     fun `초기 상태는 Loading이다`() {
-        val viewModel = HomeViewModel { sampleSummary() }
+        val viewModel = HomeViewModel({ sampleSummary() })
 
         assertEquals(HomeUiState.Loading, viewModel.state.value)
         assertEquals(BottomNavTab.Home, viewModel.selectedTab.value)
@@ -50,7 +67,7 @@ class HomeViewModelTest {
     @Test
     fun `홈 요약을 불러오면 Loaded가 된다`() {
         val summary = sampleSummary()
-        val viewModel = HomeViewModel { summary }
+        val viewModel = HomeViewModel({ summary })
 
         viewModel.load()
 
@@ -60,7 +77,7 @@ class HomeViewModelTest {
     @Test
     fun `말풍선이 없으면 latestHighlight가 null인 Loaded가 된다`() {
         val summary = sampleSummary(unreadNotificationCount = 0, latestHighlight = null)
-        val viewModel = HomeViewModel { summary }
+        val viewModel = HomeViewModel({ summary })
 
         viewModel.load()
 
@@ -72,7 +89,7 @@ class HomeViewModelTest {
     @Test
     fun `말풍선 진입 시 읽음 처리되어 숨겨지고 대상을 반환한다`() {
         val summary = sampleSummary()
-        val viewModel = HomeViewModel { summary }
+        val viewModel = HomeViewModel({ summary })
         viewModel.load()
 
         val consumed = viewModel.consumeHighlight()
@@ -87,10 +104,10 @@ class HomeViewModelTest {
         val summary = sampleSummary()
         var attempt = 0
         val viewModel =
-            HomeViewModel {
+            HomeViewModel({
                 attempt++
                 if (attempt == 1) error("network down") else summary
-            }
+            })
 
         viewModel.load()
         assertEquals(HomeUiState.Failed, viewModel.state.value)
@@ -101,10 +118,110 @@ class HomeViewModelTest {
 
     @Test
     fun `하단 탭을 선택하면 selectedTab이 갱신된다`() {
-        val viewModel = HomeViewModel { sampleSummary() }
+        val viewModel = HomeViewModel({ sampleSummary() })
 
         viewModel.selectTab(BottomNavTab.Record)
 
         assertEquals(BottomNavTab.Record, viewModel.selectedTab.value)
+    }
+
+    @Test
+    fun `최초 Loaded 시 home_viewed가 한 번만 발화된다`() {
+        val spy = SpyAnalyticsTracker()
+        val summary = sampleSummary()
+        var attempt = 0
+        val viewModel =
+            HomeViewModel(
+                fetcher = {
+                    attempt++
+                    if (attempt == 1) error("network down") else summary
+                },
+                analytics = spy,
+            )
+
+        viewModel.load()
+        assertTrue(spy.events.isEmpty())
+
+        viewModel.load()
+        viewModel.load()
+
+        assertEquals(
+            listOf(
+                TrackedEvent(
+                    name = "home_viewed",
+                    properties =
+                        mapOf(
+                            "days_together" to "128",
+                            "has_highlight" to "true",
+                            "unread_notification_count" to "2",
+                        ),
+                ),
+            ),
+            spy.events,
+        )
+    }
+
+    @Test
+    fun `말풍선 클릭 시 highlight_bubble_clicked가 중복 없이 발화된다`() {
+        val spy = SpyAnalyticsTracker()
+        val summary = sampleSummary()
+        val viewModel = HomeViewModel(fetcher = { summary }, analytics = spy)
+        viewModel.load()
+
+        viewModel.consumeHighlight()
+        viewModel.consumeHighlight()
+
+        val bubbleEvents = spy.events.filter { it.name == "highlight_bubble_clicked" }
+        assertEquals(
+            listOf(
+                TrackedEvent(
+                    name = "highlight_bubble_clicked",
+                    properties =
+                        mapOf(
+                            "highlight_type" to "diary",
+                            "target_id" to "diary-2026-12-20",
+                        ),
+                ),
+            ),
+            bubbleEvents,
+        )
+    }
+
+    @Test
+    fun `다른 탭으로 변경될 때만 home_tab_selected가 발화된다`() {
+        val spy = SpyAnalyticsTracker()
+        val viewModel = HomeViewModel(fetcher = { sampleSummary() }, analytics = spy)
+
+        viewModel.selectTab(BottomNavTab.Home)
+        viewModel.selectTab(BottomNavTab.Record)
+        viewModel.selectTab(BottomNavTab.Record)
+        viewModel.selectTab(BottomNavTab.Home)
+
+        assertEquals(
+            listOf(
+                TrackedEvent(name = "home_tab_selected", properties = mapOf("tab" to "record")),
+                TrackedEvent(name = "home_tab_selected", properties = mapOf("tab" to "home")),
+            ),
+            spy.events,
+        )
+    }
+
+    @Test
+    fun `FAB 클릭 시 현재 선택된 탭과 함께 home_fab_clicked가 발화된다`() {
+        val spy = SpyAnalyticsTracker()
+        val viewModel = HomeViewModel(fetcher = { sampleSummary() }, analytics = spy)
+
+        viewModel.tapFab()
+        viewModel.selectTab(BottomNavTab.Record)
+        viewModel.tapFab()
+
+        val fabEvents = spy.events.filter { it.name == "home_fab_clicked" }
+        assertEquals(
+            listOf(
+                TrackedEvent(name = "home_fab_clicked", properties = mapOf("selected_tab" to "home")),
+                TrackedEvent(name = "home_fab_clicked", properties = mapOf("selected_tab" to "record")),
+            ),
+            fabEvents,
+        )
     }
 }

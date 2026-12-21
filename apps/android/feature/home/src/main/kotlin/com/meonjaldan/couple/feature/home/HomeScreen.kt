@@ -54,7 +54,10 @@ fun HomeRoute(
             viewModel.selectTab(tab)
             onSelectTab(tab)
         },
-        onFabTap = onFabTap,
+        onFabTap = {
+            viewModel.tapFab()
+            onFabTap()
+        },
         onHighlightTap = {
             viewModel.consumeHighlight()?.let(onHighlightTap)
         },
