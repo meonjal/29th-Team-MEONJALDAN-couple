@@ -102,7 +102,7 @@ fun HomeScreen(
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
     onFabTap: () -> Unit = {},
-    onCloseRecordMenu: () -> Unit = {},
+    onCloseRecordMenu: (HomeRecordMenuCloseMethod) -> Unit = {},
     onRecordAction: (HomeRecordAction) -> Unit = {},
     onHighlightTap: () -> Unit = {},
 ) {
@@ -166,7 +166,7 @@ fun HomeScreen(
 
 @Composable
 private fun HomeRecordSpeedDialOverlay(
-    onDismiss: () -> Unit,
+    onDismiss: (HomeRecordMenuCloseMethod) -> Unit,
     onSelectAction: (HomeRecordAction) -> Unit,
 ) {
     Box(
@@ -177,7 +177,7 @@ private fun HomeRecordSpeedDialOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismiss,
+                    onClick = { onDismiss(HomeRecordMenuCloseMethod.Dim) },
                 ),
         contentAlignment = Alignment.BottomEnd,
     ) {
@@ -234,7 +234,7 @@ private fun HomeRecordSpeedDialOverlay(
                         .clip(CircleShape)
                         .background(Tokens.colorBgInverse)
                         .semantics { contentDescription = "기록 메뉴 닫기" }
-                        .clickable(role = Role.Button, onClick = onDismiss),
+                        .clickable(role = Role.Button) { onDismiss(HomeRecordMenuCloseMethod.Chevron) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

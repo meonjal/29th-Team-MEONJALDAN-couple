@@ -15,6 +15,13 @@ enum class HomeHighlightType {
     HEART,
 }
 
+enum class HomeRecordMenuCloseMethod(
+    val analyticsValue: String,
+) {
+    Dim("dim"),
+    Chevron("chevron"),
+}
+
 enum class HomeRecordAction(
     val analyticsValue: String,
     val contentDescription: String,
@@ -146,8 +153,13 @@ class HomeViewModel(
         )
     }
 
-    fun closeRecordMenu() {
+    fun closeRecordMenu(method: HomeRecordMenuCloseMethod = HomeRecordMenuCloseMethod.Chevron) {
+        if (!_isRecordMenuExpanded.value) return
         _isRecordMenuExpanded.value = false
+        analytics.track(
+            event = "home_record_menu_closed",
+            properties = mapOf("close_method" to method.analyticsValue),
+        )
     }
 
     fun selectRecordAction(action: HomeRecordAction) {

@@ -235,12 +235,24 @@ class HomeViewModelTest {
         viewModel.tapFab()
         assertEquals(true, viewModel.isRecordMenuExpanded.value)
 
-        viewModel.closeRecordMenu()
+        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Dim)
+        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Chevron)
         assertEquals(false, viewModel.isRecordMenuExpanded.value)
 
         viewModel.tapFab()
         viewModel.selectRecordAction(HomeRecordAction.Doodle)
         assertEquals(false, viewModel.isRecordMenuExpanded.value)
+
+        val closedEvents = spy.events.filter { it.name == "home_record_menu_closed" }
+        assertEquals(
+            listOf(
+                TrackedEvent(
+                    name = "home_record_menu_closed",
+                    properties = mapOf("close_method" to "dim"),
+                ),
+            ),
+            closedEvents,
+        )
 
         val actionEvents = spy.events.filter { it.name == "home_record_action_selected" }
         assertEquals(
