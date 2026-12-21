@@ -1,11 +1,10 @@
-import { HomeModule } from '../home/home.module';
 import { SampleModule } from '../sample/sample.module';
 import { Module } from '@nestjs/common';
 
 import { ApiCoreModule } from './api-core.module';
 import type { ApiDefinition } from './create-app';
 
-@Module({ imports: [ApiCoreModule, HomeModule] })
+@Module({ imports: [ApiCoreModule] })
 export class UserApiModule {}
 
 export function userApi(includeSample = false): ApiDefinition {
