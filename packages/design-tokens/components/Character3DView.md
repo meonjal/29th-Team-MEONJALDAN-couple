@@ -9,6 +9,7 @@
 - **호출처** (`CharacterAvatarView` / `CharacterAvatar`, `isPrimary == true`)
   - `avatar.png`를 먼저 보여주고, 첫 3D 프레임이 그려져 `onReady`가 호출되면 0.25초 동안 크로스페이드한다.
   - 다운로드·해석·GPU 준비가 실패하면 `onReady`가 호출되지 않아 PNG가 그대로 남는다.
+  - PNG를 아직 받지 못한 동안에는 대체 아이콘 없이 자리만 비워 둔다.
 
 ## 모델 파일 (`model-v1.bin`)
 
