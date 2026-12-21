@@ -21,13 +21,13 @@
 
 ## 토큰
 
-| 부분                  | 토큰 / 스타일                                                          |
-| --------------------- | ---------------------------------------------------------------------- |
-| 하단 그라데이션       | `color.bg.nav-fade` (alpha 0.66 → 1.0)                                 |
-| 탭 컨테이너 배경      | `color.bg.muted`, 모서리 `radius.full`, 내부 패딩 `spacing.xs`         |
-| 선택 탭 알약 배경     | `color.bg.surface`, 모서리 `radius.full`, 그림자 `color.shadow.bubble` |
-| 활성 탭 아이콘/글자   | `color.icon.primary` / `color.text.primary`                            |
-| 비활성 탭 아이콘/글자 | `color.icon.secondary` / `color.text.secondary`                        |
-| 탭 라벨 크기          | `font-size.xs`                                                         |
-| FAB 크기 / 배경       | `60×60`, `color.bg.inverse`, `radius.full`                             |
-| FAB 아이콘            | `ic_draw` (`24×24`), `color.icon.inverse`                              |
+| 부분                  | 토큰 / 스타일                                                  |
+| --------------------- | -------------------------------------------------------------- |
+| 하단 그라데이션       | `color.bg.nav-fade` (alpha 0.66 → 1.0)                         |
+| 탭 컨테이너 배경      | `color.bg.muted`, 모서리 `radius.full`, 내부 패딩 `spacing.xs` |
+| 선택 탭 알약 배경     | `color.bg.surface`, 모서리 `radius.full` (플랫, 그림자 없음)   |
+| 활성 탭 아이콘/글자   | `color.icon.primary` / `color.text.primary`                    |
+| 비활성 탭 아이콘/글자 | `color.icon.secondary` / `color.text.secondary`                |
+| 탭 라벨 크기          | `font-size.xs`                                                 |
+| FAB 크기 / 배경       | `60×60`, `color.bg.inverse`, `radius.full`                     |
+| FAB 아이콘            | `ic_draw` (`24×24`), `color.icon.inverse`                      |
