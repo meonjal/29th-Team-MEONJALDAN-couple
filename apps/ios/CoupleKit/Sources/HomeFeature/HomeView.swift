@@ -113,16 +113,24 @@ public struct HomeView: View {
       Spacer()
 
       VStack(spacing: Tokens.spacingXs) {
-        if let highlight = summary.latestHighlight {
-          SpeechBubble(
-            message: highlight.message,
-            ctaLabel: highlight.ctaLabel
-          ) {
-            if let consumed = viewModel.consumeHighlight() {
-              onHighlightTap(consumed)
+        ZStack {
+          if let highlight = summary.latestHighlight {
+            SpeechBubble(
+              message: highlight.message,
+              ctaLabel: highlight.ctaLabel
+            ) {
+              if let consumed = viewModel.consumeHighlight() {
+                onHighlightTap(consumed)
+              }
             }
+            .padding(.horizontal, Tokens.spacingMl)
+          } else {
+            SpeechBubble(message: " ", ctaLabel: " ") {}
+              .padding(.horizontal, Tokens.spacingMl)
+              .hidden()
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
           }
-          .padding(.horizontal, Tokens.spacingMl)
         }
 
         CharacterAvatarView(
