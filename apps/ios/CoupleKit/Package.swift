@@ -14,7 +14,11 @@ let package = Package(
     .package(path: "../APIClient")
   ],
   targets: [
-    .target(name: "DesignSystem"),
+    // 3D 담요 시뮬레이션은 최적화 없이는 프레임을 맞추지 못해 디버그 빌드에서도 -O로 컴파일한다.
+    .target(
+      name: "DesignSystem",
+      swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]
+    ),
     .target(
       name: "HomeFeature",
       dependencies: [
@@ -22,6 +26,7 @@ let package = Package(
         .product(name: "APIClient", package: "APIClient"),
       ]
     ),
+    .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
     .testTarget(name: "HomeFeatureTests", dependencies: ["HomeFeature"]),
   ]
 )

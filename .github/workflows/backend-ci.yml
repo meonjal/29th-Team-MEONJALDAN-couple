@@ -29,7 +29,7 @@ jobs:
       target: ${{ steps.modules.outputs.target }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - name: Select backend modules
@@ -39,9 +39,9 @@ jobs:
           ADMIN_API: ${{ inputs.admin_api }}
         run: bash tools/scripts/select-backend-target.sh
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -81,6 +81,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/publish-image.yml
+    uses: ./.github/workflows/publish-image.yml # zizmor: ignore[self-repository]
     with:
       target: ${{ needs.verify.outputs.target }}

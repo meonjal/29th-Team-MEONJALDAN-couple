@@ -24,6 +24,7 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 - 생성물은 직접 고치지 않는다. 원본을 바꾸고 다시 생성해 결과를 함께 커밋한다. Claude Code는 `.claude/settings.json`에서 편집이 막혀 있다.
   - API: 백엔드 코드 → `pnpm api:generate` → `apps/backend/openapi.json`, `apps/ios/APIClient`, `apps/android/core/network/.../generated` (`pnpm api:check`로 [API 규약](docs/api-conventions.md) 검증)
   - 디자인 토큰: `packages/design-tokens/tokens` → `pnpm tokens:generate` → iOS·Android의 `Generated`/`generated` 폴더
+  - 공용 에셋: `packages/design-tokens/assets` → `pnpm assets:generate` → iOS `Assets.xcassets`/`Fonts`, Android `res/drawable`/`res/font`
 - 백엔드는 하나의 Nx 프로젝트 안에서 [사용자·관리자 API를 분리](docs/adr/0003-api-entrypoints.md)한다. 모바일 계약은 user-api에서만 생성한다.
 - 백엔드 업무 모듈은 [sample 구조](apps/backend/AGENTS.md)를 따른다. Drizzle 스키마를 바꾸면 `pnpm nx run backend:db-generate`로 SQL과 메타데이터를 생성하고 함께 커밋한다. [설계 결정](docs/adr/0002-backend-persistence.md)과 [배포 절차](docs/deployment.md)를 참고한다.
 - 새 TS 앱·패키지는 Nx 생성기(`pnpm nx g ...`)로 만들고 `scope:*`, `type:*` 태그를 붙인다. 네이티브 모듈 추가는 각 앱 AGENTS.md를 따른다. 실제로 필요해지기 전에는 만들지 않는다.

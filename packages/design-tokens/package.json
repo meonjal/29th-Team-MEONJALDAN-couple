@@ -25,6 +25,18 @@
           "command": "node style-dictionary.config.mjs",
           "cwd": "{projectRoot}"
         }
+      },
+      "generate-assets": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "inputs": [
+          "{projectRoot}/assets/**/*",
+          "{projectRoot}/generate-assets.mjs"
+        ],
+        "options": {
+          "command": "node generate-assets.mjs",
+          "cwd": "{projectRoot}"
+        }
       }
     }
   }

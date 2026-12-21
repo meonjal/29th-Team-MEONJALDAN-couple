@@ -21,3 +21,5 @@
 - [0003. 사용자·관리자 API 실행 분리](adr/0003-api-entrypoints.md)
 - [0004. 맥 전용 couple 인프라와 배포 실행기](adr/0004-couple-onprem.md)
 - [0005. API별 Cloudflare Worker 분리](adr/0005-api-workers.md)
+- [0006. 홈 API 계약 선고정 및 Figma 디자인 토큰 정렬](adr/0006-home-api-contract-and-token-alignment.md)
+- [0007. GitHub Actions 워크플로 보안 규칙과 zizmor 게이트](adr/0007-ci-workflow-security.md)

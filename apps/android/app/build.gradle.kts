@@ -14,13 +14,23 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.meonjaldan.couple"
+        applicationId = "app.meonjal.couple"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
         // 에뮬레이터에서 호스트의 localhost는 10.0.2.2다.
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000/\"")
+        val mixpanelToken =
+            (
+                (project.findProperty("MIXPANEL_TOKEN") as? String)
+                    ?: System.getenv("MIXPANEL_TOKEN")
+                    ?: ""
+            ).trim()
+                .replace("\r", "")
+                .replace("\n", "")
+        val escapedMixpanelToken = mixpanelToken.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "MIXPANEL_TOKEN", "\"$escapedMixpanelToken\"")
     }
 
     buildFeatures {
@@ -37,4 +47,5 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.mixpanel)
 }

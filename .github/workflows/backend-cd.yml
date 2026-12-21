@@ -1,7 +1,7 @@
 name: Backend CD
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] guarded by main ref + same-repo push checks
     workflows: [CI]
     types: [completed]
     branches: [main]
@@ -40,7 +40,7 @@ jobs:
     outputs:
       images: ${{ steps.resolve.outputs.images }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - name: Select backend modules
@@ -86,7 +86,10 @@ jobs:
 
   verify-external:
     needs: [resolve-image, deploy]
-    if: github.event_name == 'workflow_run' && needs.deploy.result == 'success'
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      needs.deploy.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,11 +99,11 @@ jobs:
       matrix:
         service: [user-api, admin-api]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false

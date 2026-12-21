@@ -30,8 +30,11 @@ pre-commit:
       run: cd apps/android && ./gradlew spotlessApply -q
       stage_fixed: true
     - name: tokens
-      glob: 'packages/design-tokens/**'
+      glob: '{packages/design-tokens/tokens/**,packages/design-tokens/style-dictionary.config.mjs}'
       run: pnpm tokens:generate && git add apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated
+    - name: assets
+      glob: '{packages/design-tokens/assets/**,packages/design-tokens/generate-assets.mjs}'
+      run: pnpm assets:generate && git add apps/ios/App/Resources/Assets.xcassets apps/ios/App/Resources/Fonts apps/android/core/designsystem/src/main/res/drawable apps/android/core/designsystem/src/main/res/font
     - name: native-boundaries
       glob: '{**/Package.swift,**/build.gradle.kts}'
       run: pnpm native:check

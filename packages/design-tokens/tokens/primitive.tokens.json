@@ -11,24 +11,62 @@
       "100": { "$value": "#F2F4F6" },
       "500": { "$value": "#8B95A1" },
       "900": { "$value": "#191F28" }
+    },
+    "neutral": {
+      "0": { "$value": "#FFFFFF" },
+      "25": { "$value": "#F7F7F8" },
+      "50": { "$value": "#F2F2F2" },
+      "100": { "$value": "#F1F1F3" },
+      "200": { "$value": "#E4E4E7" },
+      "300": { "$value": "#D1D1D6" },
+      "500": { "$value": "#8C8C94" },
+      "600": { "$value": "#6E6E76" },
+      "700": { "$value": "#525259" },
+      "900": { "$value": "#191A1F" }
+    },
+    "periwinkle": {
+      "400": { "$value": "#9AA3C7" }
+    },
+    "red": {
+      "500": { "$value": "#FF3B30" }
+    },
+    "black": {
+      "alpha10": { "$value": "rgba(0, 0, 0, 0.1)" },
+      "alpha20": { "$value": "rgba(0, 0, 0, 0.2)" }
+    },
+    "sky": {
+      "alpha25": { "$value": "rgba(168, 220, 255, 0.25)" }
     }
   },
   "spacing": {
     "$type": "dimension",
+    "xxs": { "$value": "2px" },
     "xs": { "$value": "4px" },
     "sm": { "$value": "8px" },
+    "compact": { "$value": "12px" },
     "md": { "$value": "16px" },
-    "lg": { "$value": "24px" }
+    "ml": { "$value": "20px" },
+    "lg": { "$value": "24px" },
+    "xl": { "$value": "32px" }
   },
   "radius": {
     "$type": "dimension",
+    "xs": { "$value": "6px" },
     "sm": { "$value": "8px" },
     "md": { "$value": "12px" },
+    "lg": { "$value": "16px" },
+    "xl": { "$value": "20px" },
     "full": { "$value": "999px" }
   },
   "font-size": {
     "$type": "dimension",
+    "xs": { "$value": "11px" },
+    "caption": { "$value": "12px" },
+    "label": { "$value": "13px" },
+    "subhead": { "$value": "14px" },
     "body": { "$value": "16px" },
-    "title": { "$value": "22px" }
+    "subtitle": { "$value": "18px" },
+    "title": { "$value": "22px" },
+    "display": { "$value": "26px" }
   }
 }

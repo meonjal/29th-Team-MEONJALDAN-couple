@@ -19,6 +19,7 @@ apps/android/
 - 색·간격·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다.
 - ViewModel은 외부 의존(API 등)을 인터페이스로 받아 테스트에서 바꾼다. 예: `feature/home/HomeViewModel.kt`.
 - 패키지 이름: `com.meonjaldan.couple.<모듈 경로>`.
+- 앱 ID(`applicationId`)는 iOS 번들 ID와 같은 `app.meonjal.couple`이다. 코드 패키지 이름과 다르다.
 
 ## 명령
 
