@@ -42,7 +42,10 @@ public struct HomeView: View {
           viewModel.selectTab(tab)
           onSelectTab(tab)
         },
-        onFabTap: onFabTap
+        onFabTap: {
+          viewModel.tapFab()
+          onFabTap()
+        }
       )
     }
     .background(Tokens.colorBgPage.ignoresSafeArea())

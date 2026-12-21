@@ -16,6 +16,19 @@ private final class StubHomeFetcher: HomeFetching, @unchecked Sendable {
   }
 }
 
+private struct TrackedEvent: Equatable, Sendable {
+  let name: String
+  let properties: [String: String]
+}
+
+private final class SpyAnalyticsTracker: AnalyticsTracking, @unchecked Sendable {
+  private(set) var events: [TrackedEvent] = []
+
+  func track(event: String, properties: [String: String]) {
+    events.append(TrackedEvent(name: event, properties: properties))
+  }
+}
+
 private struct StubError: Error {}
 
 private func makeSampleSummary(
@@ -103,5 +116,99 @@ struct HomeViewModelTests {
     viewModel.selectTab(.record)
 
     #expect(viewModel.selectedTab == .record)
+  }
+
+  @Test func 최초_loaded_시_home_viewed가_한_번만_발화된다() async {
+    let spy = SpyAnalyticsTracker()
+    let summary = makeSampleSummary()
+    let viewModel = HomeViewModel(
+      fetcher: StubHomeFetcher([.failure(StubError()), .success(summary), .success(summary)]),
+      analytics: spy
+    )
+
+    await viewModel.load()
+    #expect(spy.events.isEmpty)
+
+    await viewModel.load()
+    await viewModel.load()
+
+    #expect(
+      spy.events == [
+        TrackedEvent(
+          name: "home_viewed",
+          properties: [
+            "days_together": "128",
+            "has_highlight": "true",
+            "unread_notification_count": "2",
+          ]
+        )
+      ]
+    )
+  }
+
+  @Test func 말풍선_클릭_시_highlight_bubble_clicked가_중복_없이_발화된다() async {
+    let spy = SpyAnalyticsTracker()
+    let summary = makeSampleSummary()
+    let viewModel = HomeViewModel(
+      fetcher: StubHomeFetcher([.success(summary)]),
+      analytics: spy
+    )
+    await viewModel.load()
+
+    _ = viewModel.consumeHighlight()
+    _ = viewModel.consumeHighlight()
+
+    let bubbleEvents = spy.events.filter { $0.name == "highlight_bubble_clicked" }
+    #expect(
+      bubbleEvents == [
+        TrackedEvent(
+          name: "highlight_bubble_clicked",
+          properties: [
+            "highlight_type": "diary",
+            "target_id": "diary-2026-12-20",
+          ]
+        )
+      ]
+    )
+  }
+
+  @Test func 다른_탭으로_변경될_때만_home_tab_selected가_발화된다() {
+    let spy = SpyAnalyticsTracker()
+    let viewModel = HomeViewModel(
+      fetcher: StubHomeFetcher([.success(makeSampleSummary())]),
+      analytics: spy
+    )
+
+    viewModel.selectTab(.home)
+    viewModel.selectTab(.record)
+    viewModel.selectTab(.record)
+    viewModel.selectTab(.home)
+
+    #expect(
+      spy.events == [
+        TrackedEvent(name: "home_tab_selected", properties: ["tab": "record"]),
+        TrackedEvent(name: "home_tab_selected", properties: ["tab": "home"]),
+      ]
+    )
+  }
+
+  @Test func FAB_클릭_시_현재_선택된_탭과_함께_home_fab_clicked가_발화된다() {
+    let spy = SpyAnalyticsTracker()
+    let viewModel = HomeViewModel(
+      fetcher: StubHomeFetcher([.success(makeSampleSummary())]),
+      analytics: spy
+    )
+
+    viewModel.tapFab()
+    viewModel.selectTab(.record)
+    viewModel.tapFab()
+
+    let fabEvents = spy.events.filter { $0.name == "home_fab_clicked" }
+    #expect(
+      fabEvents == [
+        TrackedEvent(name: "home_fab_clicked", properties: ["selected_tab": "home"]),
+        TrackedEvent(name: "home_fab_clicked", properties: ["selected_tab": "record"]),
+      ]
+    )
   }
 }

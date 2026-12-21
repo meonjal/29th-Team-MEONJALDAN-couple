@@ -113,22 +113,52 @@ public final class HomeViewModel {
   public private(set) var state: State = .loading
   public private(set) var selectedTab: BottomNavTab = .home
   private let fetcher: HomeFetching
+  private let analytics: AnalyticsTracking
+  private var hasTrackedHomeViewed = false
 
-  public init(fetcher: HomeFetching = LiveHomeFetcher()) {
+  public init(
+    fetcher: HomeFetching = LiveHomeFetcher(),
+    analytics: AnalyticsTracking = NoopAnalyticsTracker()
+  ) {
     self.fetcher = fetcher
+    self.analytics = analytics
   }
 
   public func load() async {
     state = .loading
     do {
-      state = .loaded(try await fetcher.fetchHome())
+      let summary = try await fetcher.fetchHome()
+      state = .loaded(summary)
+      if !hasTrackedHomeViewed {
+        hasTrackedHomeViewed = true
+        analytics.track(
+          event: "home_viewed",
+          properties: [
+            "days_together": String(summary.daysTogether),
+            "has_highlight": summary.latestHighlight != nil ? "true" : "false",
+            "unread_notification_count": String(summary.unreadNotificationCount),
+          ]
+        )
+      }
     } catch {
       state = .failed
     }
   }
 
   public func selectTab(_ tab: BottomNavTab) {
+    guard tab != selectedTab else { return }
     selectedTab = tab
+    analytics.track(
+      event: "home_tab_selected",
+      properties: ["tab": tab.rawValue]
+    )
+  }
+
+  public func tapFab() {
+    analytics.track(
+      event: "home_fab_clicked",
+      properties: ["selected_tab": selectedTab.rawValue]
+    )
   }
 
   /// 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다.
@@ -138,6 +168,13 @@ public final class HomeViewModel {
       return nil
     }
     state = .loaded(summary.clearingHighlight())
+    analytics.track(
+      event: "highlight_bubble_clicked",
+      properties: [
+        "highlight_type": highlight.type.rawValue.lowercased(),
+        "target_id": highlight.targetId,
+      ]
+    )
     return highlight
   }
 }

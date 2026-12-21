@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 /// 명세: packages/design-tokens/components/BottomNavBar.md
 public enum BottomNavTab: String, Equatable, Sendable, CaseIterable {
   case home
@@ -12,7 +16,14 @@ public enum BottomNavTab: String, Equatable, Sendable, CaseIterable {
     }
   }
 
-  fileprivate func systemImageName(isSelected: Bool) -> String {
+  fileprivate var assetName: String {
+    switch self {
+    case .home: "ic_home"
+    case .record: "ic_journal"
+    }
+  }
+
+  fileprivate func fallbackSystemImageName(isSelected: Bool) -> String {
     switch self {
     case .home: isSelected ? "house.fill" : "house"
     case .record: isSelected ? "book.closed.fill" : "book.closed"
@@ -38,39 +49,51 @@ public struct BottomNavBar: View {
 
   public var body: some View {
     HStack(spacing: Tokens.spacingCompact) {
-      HStack(spacing: Tokens.spacingXl) {
+      HStack(spacing: Tokens.spacingXs) {
         ForEach(BottomNavTab.allCases, id: \.self) { tab in
           let isSelected = tab == selectedTab
           Button {
             onSelectTab(tab)
           } label: {
             VStack(spacing: Tokens.spacingXs) {
-              Image(systemName: tab.systemImageName(isSelected: isSelected))
-                .font(.system(size: Tokens.fontSizeSubtitle, weight: .medium))
-                .foregroundStyle(isSelected ? Tokens.colorIconPrimary : Tokens.colorIconSecondary)
+              iconView(
+                assetName: tab.assetName,
+                fallbackSystemName: tab.fallbackSystemImageName(isSelected: isSelected)
+              )
+              .foregroundStyle(isSelected ? Tokens.colorIconPrimary : Tokens.colorIconSecondary)
+              .frame(width: 22, height: 22)
+
               Text(tab.title)
                 .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeXs))
                 .foregroundStyle(isSelected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
             }
             .frame(minWidth: Tokens.spacingXl)
+            .padding(.horizontal, Tokens.spacingLg)
+            .padding(.vertical, Tokens.spacingSm)
+            .background(isSelected ? Tokens.colorBgSurface : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
+            .shadow(
+              color: isSelected ? Tokens.colorShadowBubble : Color.clear,
+              radius: 4,
+              x: 0,
+              y: 2
+            )
           }
           .buttonStyle(.plain)
           .accessibilityLabel(tab.title)
         }
       }
-      .padding(.horizontal, Tokens.spacingXl)
-      .padding(.vertical, Tokens.spacingCompact)
-      .background(Tokens.colorBgSurface)
+      .padding(Tokens.spacingXs)
+      .background(Tokens.colorBgMuted)
       .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
-      .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
 
       Spacer(minLength: Tokens.spacingSm)
 
       Button(action: onFabTap) {
-        Image(systemName: "plus")
-          .font(.system(size: Tokens.fontSizeTitle, weight: .semibold))
+        iconView(assetName: "ic_draw", fallbackSystemName: "pencil")
           .foregroundStyle(Tokens.colorIconInverse)
-          .frame(width: 56, height: 56)
+          .frame(width: 24, height: 24)
+          .frame(width: 60, height: 60)
           .background(Tokens.colorBgInverse)
           .clipShape(Circle())
           .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
@@ -92,5 +115,30 @@ public struct BottomNavBar: View {
       )
       .ignoresSafeArea(edges: .bottom)
     )
+  }
+
+  @ViewBuilder
+  private func iconView(assetName: String, fallbackSystemName: String) -> some View {
+    if let bundled = loadBundledImage(named: assetName) {
+      bundled
+        .renderingMode(.template)
+        .resizable()
+        .scaledToFit()
+    } else {
+      Image(systemName: fallbackSystemName)
+        .resizable()
+        .scaledToFit()
+    }
+  }
+
+  private func loadBundledImage(named name: String) -> Image? {
+    #if canImport(UIKit)
+      guard let image = UIImage(named: name, in: .main, compatibleWith: nil) else {
+        return nil
+      }
+      return Image(uiImage: image)
+    #else
+      return nil
+    #endif
   }
 }

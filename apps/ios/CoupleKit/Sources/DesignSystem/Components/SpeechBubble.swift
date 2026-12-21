@@ -17,23 +17,27 @@ public struct SpeechBubble: View {
   }
 
   public var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: Tokens.spacingXs) {
       HStack(spacing: Tokens.spacingCompact) {
         Text(message)
-          .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeSubhead))
+          .font(CoupleFont.font(.gaeguBold, size: Tokens.fontSizeSubhead))
           .foregroundStyle(Tokens.colorTextBubble)
           .multilineTextAlignment(.leading)
 
         Button(action: onCtaTap) {
           Text(ctaLabel)
             .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeCaption))
-            .foregroundStyle(Tokens.colorTextPrimary)
+            .foregroundStyle(Tokens.colorTextInverse)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, Tokens.spacingCompact)
             .padding(.vertical, Tokens.spacingXs)
-            .background(Tokens.colorBgMuted)
+            .background(Tokens.colorBgInverse)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
+            .overlay(
+              RoundedRectangle(cornerRadius: Tokens.radiusFull)
+                .stroke(Tokens.colorGray900, lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
       }
@@ -42,21 +46,15 @@ public struct SpeechBubble: View {
       .background(Tokens.colorBgSurface)
       .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusXl))
 
-      BubbleTail()
-        .fill(Tokens.colorBgSurface)
-        .frame(width: Tokens.spacingCompact, height: Tokens.spacingSm)
+      VStack(spacing: Tokens.spacingXs) {
+        Circle()
+          .fill(Tokens.colorBgSurface)
+          .frame(width: 8, height: 8)
+        Circle()
+          .fill(Tokens.colorBgSurface)
+          .frame(width: 5, height: 5)
+      }
     }
     .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
-  }
-}
-
-private struct BubbleTail: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-    path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-    path.closeSubpath()
-    return path
   }
 }

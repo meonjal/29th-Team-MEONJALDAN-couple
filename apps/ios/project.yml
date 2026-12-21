@@ -11,6 +11,9 @@ packages:
     path: CoupleKit
   APIClient:
     path: APIClient
+  Mixpanel:
+    url: https://github.com/mixpanel/mixpanel-swift
+    from: 4.3.0
 settings:
   base:
     SWIFT_VERSION: '6.0'
@@ -27,12 +30,15 @@ targets:
       - package: CoupleKit
         product: DesignSystem
       - package: APIClient
+      - package: Mixpanel
+        product: Mixpanel
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Couple
         UILaunchScreen: {}
         APIBaseURL: $(API_BASE_URL)
+        MixpanelToken: $(MIXPANEL_TOKEN)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIAppFonts:
@@ -45,4 +51,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.meonjaldan.couple
         API_BASE_URL: http://localhost:3000
+        MIXPANEL_TOKEN: ''
         GENERATE_INFOPLIST_FILE: NO
