@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -88,20 +87,9 @@ fun BottomNavBar(
                 val textColor = if (isSelected) Tokens.colorTextPrimary else Tokens.colorTextSecondary
                 val pillShape = RoundedCornerShape(Tokens.radiusFull)
                 val tabModifier =
-                    if (isSelected) {
-                        Modifier
-                            .shadow(
-                                elevation = 4.dp,
-                                shape = pillShape,
-                                ambientColor = Tokens.colorShadowBubble,
-                                spotColor = Tokens.colorShadowBubble,
-                            ).clip(pillShape)
-                            .background(Tokens.colorBgSurface)
-                    } else {
-                        Modifier
-                            .clip(pillShape)
-                            .background(Color.Transparent)
-                    }
+                    Modifier
+                        .clip(pillShape)
+                        .background(if (isSelected) Tokens.colorBgSurface else Color.Transparent)
 
                 Column(
                     modifier =
@@ -140,12 +128,7 @@ fun BottomNavBar(
             modifier =
                 Modifier
                     .size(60.dp)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = CircleShape,
-                        ambientColor = Tokens.colorShadowBubble,
-                        spotColor = Tokens.colorShadowBubble,
-                    ).clip(CircleShape)
+                    .clip(CircleShape)
                     .background(Tokens.colorBgInverse)
                     .semantics { contentDescription = "기록 추가" }
                     .clickable(role = Role.Button, onClick = onFabTap),

@@ -66,7 +66,7 @@ fun HomeRoute(
     val state by viewModel.state.collectAsState()
     val selectedTab by viewModel.selectedTab.collectAsState()
     val isRecordMenuExpanded by viewModel.isRecordMenuExpanded.collectAsState()
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(Unit) { viewModel.loadIfNeeded() }
 
     HomeScreen(
         state = state,

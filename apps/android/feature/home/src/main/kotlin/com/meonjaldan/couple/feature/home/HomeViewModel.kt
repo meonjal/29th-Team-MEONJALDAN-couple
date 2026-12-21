@@ -113,6 +113,11 @@ class HomeViewModel(
     private var hasTrackedHomeViewed = false
     private var loadJob: Job? = null
 
+    fun loadIfNeeded() {
+        if (_state.value is HomeUiState.Loaded || loadJob?.isActive == true) return
+        load()
+    }
+
     fun load() {
         loadJob?.cancel()
         loadJob =
