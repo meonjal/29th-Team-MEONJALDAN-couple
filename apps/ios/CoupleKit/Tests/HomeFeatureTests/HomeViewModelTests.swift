@@ -1,4 +1,3 @@
-import APIClient
 import DesignSystem
 import Testing
 
@@ -265,49 +264,5 @@ struct HomeViewModelTests {
     await viewModel.load()
 
     #expect(viewModel.state == .loading)
-  }
-
-  @Test func LiveHomeFetcher_매핑이_DIARY_HEART_nil을_정확히_변환한다() {
-    let diaryResponse = GetHomeResponse(
-      myName: "지민",
-      partnerName: "서준",
-      daysTogether: 128,
-      unreadNotificationCount: 1,
-      myCharacterAssetKey: "character_me",
-      partnerCharacterAssetKey: "character_partner",
-      latestHighlight: HomeHighlightResponse(
-        type: .diary,
-        message: "일기",
-        ctaLabel: "읽기",
-        targetId: "d-1"
-      )
-    )
-    let heartResponse = GetHomeResponse(
-      myName: "지민",
-      partnerName: "서준",
-      daysTogether: 128,
-      unreadNotificationCount: 0,
-      myCharacterAssetKey: "character_me",
-      partnerCharacterAssetKey: "character_partner",
-      latestHighlight: HomeHighlightResponse(
-        type: .heart,
-        message: "마음",
-        ctaLabel: "나도 보내기",
-        targetId: "h-1"
-      )
-    )
-    let emptyResponse = GetHomeResponse(
-      myName: "지민",
-      partnerName: "서준",
-      daysTogether: 128,
-      unreadNotificationCount: 0,
-      myCharacterAssetKey: "character_me",
-      partnerCharacterAssetKey: "character_partner",
-      latestHighlight: nil
-    )
-
-    #expect(LiveHomeFetcher.map(diaryResponse).latestHighlight?.type == .diary)
-    #expect(LiveHomeFetcher.map(heartResponse).latestHighlight?.type == .heart)
-    #expect(LiveHomeFetcher.map(emptyResponse).latestHighlight == nil)
   }
 }

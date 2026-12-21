@@ -1,4 +1,3 @@
-import APIClient
 import DesignSystem
 import Observation
 
@@ -92,36 +91,26 @@ public protocol HomeFetching: Sendable {
   func fetchHome() async throws -> HomeSummary
 }
 
-public struct LiveHomeFetcher: HomeFetching {
+/// 업무 도메인별 API(`users`, `couples`, `notifications`, `activities`)가 준비되기 전까지
+/// 홈 화면 개발·검증에 사용하는 로컬 기본 어댑터.
+/// 도메인 API가 추가되면 `HomeFetching`을 구현하는 도메인 조합 어댑터로 교체한다.
+public struct PreviewHomeFetcher: HomeFetching {
   public init() {}
 
   public func fetchHome() async throws -> HomeSummary {
-    let response = try await HomeAPI.getHome().data
-    return Self.map(response)
-  }
-
-  public static func map(_ response: GetHomeResponse) -> HomeSummary {
-    let highlight: HomeHighlight? = response.latestHighlight.map { item in
-      let type: HomeHighlightType =
-        switch item.type {
-        case .diary: .diary
-        case .heart: .heart
-        }
-      return HomeHighlight(
-        type: type,
-        message: item.message,
-        ctaLabel: item.ctaLabel,
-        targetId: item.targetId
+    HomeSummary(
+      myName: "지민",
+      partnerName: "서준",
+      daysTogether: 128,
+      unreadNotificationCount: 2,
+      myCharacterAssetKey: "character_me",
+      partnerCharacterAssetKey: "character_partner",
+      latestHighlight: HomeHighlight(
+        type: .diary,
+        message: "서준님이 오늘의 일기를 남겼어요",
+        ctaLabel: "읽기",
+        targetId: "diary-2026-12-20"
       )
-    }
-    return HomeSummary(
-      myName: response.myName,
-      partnerName: response.partnerName,
-      daysTogether: response.daysTogether,
-      unreadNotificationCount: response.unreadNotificationCount,
-      myCharacterAssetKey: response.myCharacterAssetKey,
-      partnerCharacterAssetKey: response.partnerCharacterAssetKey,
-      latestHighlight: highlight
     )
   }
 }
@@ -144,7 +133,7 @@ public final class HomeViewModel {
   private var loadGeneration: UInt64 = 0
 
   public init(
-    fetcher: HomeFetching = LiveHomeFetcher(),
+    fetcher: HomeFetching = PreviewHomeFetcher(),
     analytics: AnalyticsTracking = NoopAnalyticsTracker()
   ) {
     self.fetcher = fetcher

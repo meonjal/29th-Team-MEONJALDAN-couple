@@ -8,15 +8,12 @@ import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.meonjaldan.couple.core.designsystem.CoupleTheme
-import com.meonjaldan.couple.core.network.ApiServices
 import com.meonjaldan.couple.feature.home.AnalyticsTracker
 import com.meonjaldan.couple.feature.home.HomeRoute
 import com.meonjaldan.couple.feature.home.HomeViewModel
-import com.meonjaldan.couple.feature.home.LiveHomeFetcher
+import com.meonjaldan.couple.feature.home.PreviewHomeFetcher
 
 private object AppContainer {
-    val apiServices: ApiServices by lazy { ApiServices(BuildConfig.API_BASE_URL) }
-
     @Volatile
     private var tracker: AnalyticsTracker? = null
 
@@ -33,7 +30,7 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(
-                    fetcher = LiveHomeFetcher(AppContainer.apiServices.home),
+                    fetcher = PreviewHomeFetcher(),
                     analytics = AppContainer.analyticsTracker(applicationContext),
                 ) as T
         }

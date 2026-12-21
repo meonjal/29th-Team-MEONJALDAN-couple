@@ -1,16 +1,11 @@
 package com.meonjaldan.couple.feature.home
 
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
-import com.meonjaldan.couple.core.network.generated.apis.HomeApi
-import com.meonjaldan.couple.core.network.generated.models.GetHomeApiResponse
-import com.meonjaldan.couple.core.network.generated.models.GetHomeResponse
-import com.meonjaldan.couple.core.network.generated.models.HomeHighlightResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,7 +14,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.Response
 
 private data class TrackedEvent(
     val name: String,
@@ -297,57 +291,6 @@ class HomeViewModelTest {
 
         assertEquals(HomeUiState.Loading, viewModel.state.value)
     }
-
-    @Test
-    fun `LiveHomeFetcher가 DIARY HEART null 응답을 도메인으로 정확히 변환한다`() =
-        runTest {
-            fun makeApi(highlight: HomeHighlightResponse?): HomeApi =
-                object : HomeApi {
-                    override suspend fun getHome(): Response<GetHomeApiResponse> =
-                        Response.success(
-                            GetHomeApiResponse(
-                                `data` =
-                                    GetHomeResponse(
-                                        myName = "지민",
-                                        partnerName = "서준",
-                                        daysTogether = 128,
-                                        unreadNotificationCount = 1,
-                                        myCharacterAssetKey = "character_me",
-                                        partnerCharacterAssetKey = "character_partner",
-                                        latestHighlight = highlight,
-                                    ),
-                            ),
-                        )
-                }
-
-            val diary =
-                LiveHomeFetcher(
-                    makeApi(
-                        HomeHighlightResponse(
-                            type = HomeHighlightResponse.Type.DIARY,
-                            message = "일기",
-                            ctaLabel = "읽기",
-                            targetId = "d-1",
-                        ),
-                    ),
-                ).fetchHome()
-            val heart =
-                LiveHomeFetcher(
-                    makeApi(
-                        HomeHighlightResponse(
-                            type = HomeHighlightResponse.Type.HEART,
-                            message = "마음",
-                            ctaLabel = "나도 보내기",
-                            targetId = "h-1",
-                        ),
-                    ),
-                ).fetchHome()
-            val empty = LiveHomeFetcher(makeApi(null)).fetchHome()
-
-            assertEquals(HomeHighlightType.DIARY, diary.latestHighlight?.type)
-            assertEquals(HomeHighlightType.HEART, heart.latestHighlight?.type)
-            assertNull(empty.latestHighlight)
-        }
 
     @Test
     fun `loadIfNeeded는 이미 Loaded면 재요청하지 않고 Failed일 때는 재시도한다`() {

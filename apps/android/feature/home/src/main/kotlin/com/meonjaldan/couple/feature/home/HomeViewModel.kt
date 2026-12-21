@@ -3,8 +3,6 @@ package com.meonjaldan.couple.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
-import com.meonjaldan.couple.core.network.generated.apis.HomeApi
-import com.meonjaldan.couple.core.network.generated.models.HomeHighlightResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,35 +54,28 @@ fun interface HomeFetcher {
     suspend fun fetchHome(): HomeSummary
 }
 
-class LiveHomeFetcher(
-    private val api: HomeApi,
-) : HomeFetcher {
-    override suspend fun fetchHome(): HomeSummary {
-        val response = api.getHome()
-        val data = response.body()?.data ?: error("Home fetch failed: ${response.code()}")
-        val highlight =
-            data.latestHighlight?.let { item ->
+/**
+ * 업무 도메인별 API(`users`, `couples`, `notifications`, `activities`)가 준비되기 전까지
+ * 홈 화면 개발·검증에 사용하는 로컬 기본 어댑터.
+ * 도메인 API가 추가되면 `HomeFetcher`를 구현하는 도메인 조합 어댑터로 교체한다.
+ */
+class PreviewHomeFetcher : HomeFetcher {
+    override suspend fun fetchHome(): HomeSummary =
+        HomeSummary(
+            myName = "지민",
+            partnerName = "서준",
+            daysTogether = 128,
+            unreadNotificationCount = 2,
+            myCharacterAssetKey = "character_me",
+            partnerCharacterAssetKey = "character_partner",
+            latestHighlight =
                 HomeHighlight(
-                    type =
-                        when (item.type) {
-                            HomeHighlightResponse.Type.DIARY -> HomeHighlightType.DIARY
-                            HomeHighlightResponse.Type.HEART -> HomeHighlightType.HEART
-                        },
-                    message = item.message,
-                    ctaLabel = item.ctaLabel,
-                    targetId = item.targetId,
-                )
-            }
-        return HomeSummary(
-            myName = data.myName,
-            partnerName = data.partnerName,
-            daysTogether = data.daysTogether,
-            unreadNotificationCount = data.unreadNotificationCount,
-            myCharacterAssetKey = data.myCharacterAssetKey,
-            partnerCharacterAssetKey = data.partnerCharacterAssetKey,
-            latestHighlight = highlight,
+                    type = HomeHighlightType.DIARY,
+                    message = "서준님이 오늘의 일기를 남겼어요",
+                    ctaLabel = "읽기",
+                    targetId = "diary-2026-12-20",
+                ),
         )
-    }
 }
 
 sealed interface HomeUiState {
