@@ -168,7 +168,7 @@ public struct HomeView: View {
         .contentShape(Rectangle())
         .onTapGesture {
           withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu()
+            viewModel.closeRecordMenu(method: .dim)
           }
         }
         .accessibilityLabel("기록 메뉴 닫기")
@@ -197,7 +197,7 @@ public struct HomeView: View {
 
         Button {
           withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu()
+            viewModel.closeRecordMenu(method: .chevron)
           }
         } label: {
           speedDialIcon(

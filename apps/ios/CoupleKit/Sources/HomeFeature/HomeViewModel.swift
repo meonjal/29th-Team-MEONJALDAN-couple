@@ -7,6 +7,11 @@ public enum HomeHighlightType: String, Equatable, Sendable {
   case heart = "HEART"
 }
 
+public enum HomeRecordMenuCloseMethod: String, Equatable, Sendable {
+  case dim
+  case chevron
+}
+
 public enum HomeRecordAction: String, Equatable, Sendable, CaseIterable {
   case question
   case write
@@ -179,8 +184,13 @@ public final class HomeViewModel {
     )
   }
 
-  public func closeRecordMenu() {
+  public func closeRecordMenu(method: HomeRecordMenuCloseMethod = .chevron) {
+    guard isRecordMenuExpanded else { return }
     isRecordMenuExpanded = false
+    analytics.track(
+      event: "home_record_menu_closed",
+      properties: ["close_method": method.rawValue]
+    )
   }
 
   public func selectRecordAction(_ action: HomeRecordAction) {

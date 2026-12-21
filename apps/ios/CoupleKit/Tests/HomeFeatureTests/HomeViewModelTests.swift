@@ -224,12 +224,20 @@ struct HomeViewModelTests {
     viewModel.tapFab()
     #expect(viewModel.isRecordMenuExpanded == true)
 
-    viewModel.closeRecordMenu()
+    viewModel.closeRecordMenu(method: .dim)
+    viewModel.closeRecordMenu(method: .chevron)
     #expect(viewModel.isRecordMenuExpanded == false)
 
     viewModel.tapFab()
     viewModel.selectRecordAction(.doodle)
     #expect(viewModel.isRecordMenuExpanded == false)
+
+    let closedEvents = spy.events.filter { $0.name == "home_record_menu_closed" }
+    #expect(
+      closedEvents == [
+        TrackedEvent(name: "home_record_menu_closed", properties: ["close_method": "dim"])
+      ]
+    )
 
     let actionEvents = spy.events.filter { $0.name == "home_record_action_selected" }
     #expect(
