@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,7 +46,15 @@ fun CharacterAvatar(
         }
 
     if (!isPrimary) {
-        val cardShape = RoundedCornerShape(Tokens.radiusXl)
+        val cardShape =
+            remember {
+                WobblyRoundedRectShape(
+                    cornerRadius = Tokens.radiusXl,
+                    amplitude = 1.dp,
+                    wavelength = 6.5.dp,
+                    seed = 1.3f,
+                )
+            }
         Box(
             modifier =
                 modifier

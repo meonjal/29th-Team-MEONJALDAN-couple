@@ -1,17 +1,20 @@
 package com.meonjaldan.couple.core.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +36,15 @@ fun SpeechBubble(
     val messageFont = rememberCoupleFontFamily(CoupleFontFamily.GaeguBold)
     val ctaFont = rememberCoupleFontFamily(CoupleFontFamily.MemomentKkukkukk)
     val pillShape = RoundedCornerShape(Tokens.radiusFull)
+    val ctaShape =
+        remember {
+            WobblyRoundedRectShape(
+                cornerRadius = 13.dp,
+                amplitude = 0.65.dp,
+                wavelength = 5.5.dp,
+                seed = 2.7f,
+            )
+        }
 
     Column(
         modifier = modifier,
@@ -41,8 +53,9 @@ fun SpeechBubble(
         Row(
             modifier =
                 Modifier
+                    .defaultMinSize(minHeight = 34.dp)
                     .shadow(
-                        elevation = 6.dp,
+                        elevation = 4.dp,
                         shape = pillShape,
                         ambientColor = Tokens.colorShadowBubble,
                         spotColor = Tokens.colorShadowBubble,
@@ -65,8 +78,10 @@ fun SpeechBubble(
             Box(
                 modifier =
                     Modifier
-                        .clip(pillShape)
+                        .defaultMinSize(minWidth = 45.dp, minHeight = 26.dp)
+                        .clip(ctaShape)
                         .background(Tokens.colorBgInverse)
+                        .border(width = 1.dp, color = Tokens.colorGray900, shape = ctaShape)
                         .clickable(role = Role.Button, onClick = onCtaTap)
                         .padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs),
                 contentAlignment = Alignment.Center,

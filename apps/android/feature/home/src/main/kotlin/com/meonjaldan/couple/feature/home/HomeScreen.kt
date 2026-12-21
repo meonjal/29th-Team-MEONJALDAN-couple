@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
 import com.meonjaldan.couple.core.designsystem.components.BottomNavBar
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
@@ -204,7 +205,7 @@ private fun HomeLoadedContent(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
+            verticalArrangement = Arrangement.spacedBy((-12).dp),
         ) {
             val highlight = summary.latestHighlight
             if (highlight != null) {
@@ -212,7 +213,7 @@ private fun HomeLoadedContent(
                     message = highlight.message,
                     ctaLabel = highlight.ctaLabel,
                     onCtaTap = onHighlightTap,
-                    modifier = Modifier.padding(horizontal = Tokens.spacingMl),
+                    modifier = Modifier.padding(horizontal = Tokens.spacingMl).zIndex(1f),
                 )
             } else {
                 Box(
