@@ -81,6 +81,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/publish-image.yml
+    uses: ./.github/workflows/publish-image.yml # zizmor: ignore[self-repository]
     with:
       target: ${{ needs.verify.outputs.target }}
