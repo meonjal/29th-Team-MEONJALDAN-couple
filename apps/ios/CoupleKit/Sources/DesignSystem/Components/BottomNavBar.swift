@@ -1,9 +1,5 @@
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#endif
-
 /// 명세: packages/design-tokens/components/BottomNavBar.md
 public enum BottomNavTab: String, Equatable, Sendable, CaseIterable {
   case home
@@ -56,7 +52,7 @@ public struct BottomNavBar: View {
             onSelectTab(tab)
           } label: {
             VStack(spacing: Tokens.spacingXs) {
-              iconView(
+              CoupleTemplateIcon(
                 assetName: tab.assetName,
                 fallbackSystemName: tab.fallbackSystemImageName(isSelected: isSelected)
               )
@@ -90,7 +86,7 @@ public struct BottomNavBar: View {
       Spacer(minLength: Tokens.spacingSm)
 
       Button(action: onFabTap) {
-        iconView(assetName: "ic_draw", fallbackSystemName: "pencil")
+        CoupleTemplateIcon(assetName: "ic_draw", fallbackSystemName: "pencil")
           .foregroundStyle(Tokens.colorIconInverse)
           .frame(width: 24, height: 24)
           .frame(width: 60, height: 60)
@@ -115,30 +111,5 @@ public struct BottomNavBar: View {
       )
       .ignoresSafeArea(edges: .bottom)
     )
-  }
-
-  @ViewBuilder
-  private func iconView(assetName: String, fallbackSystemName: String) -> some View {
-    if let bundled = loadBundledImage(named: assetName) {
-      bundled
-        .renderingMode(.template)
-        .resizable()
-        .scaledToFit()
-    } else {
-      Image(systemName: fallbackSystemName)
-        .resizable()
-        .scaledToFit()
-    }
-  }
-
-  private func loadBundledImage(named name: String) -> Image? {
-    #if canImport(UIKit)
-      guard let image = UIImage(named: name, in: .main, compatibleWith: nil) else {
-        return nil
-      }
-      return Image(uiImage: image)
-    #else
-      return nil
-    #endif
   }
 }

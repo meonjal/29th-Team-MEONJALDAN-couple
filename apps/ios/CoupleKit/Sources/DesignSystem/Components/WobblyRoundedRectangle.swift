@@ -22,7 +22,7 @@ public struct WobblyRoundedRectangle: Shape {
   public func path(in rect: CGRect) -> Path {
     guard rect.width > 0, rect.height > 0 else { return Path() }
 
-    let r = min(cornerRadius, min(rect.width, rect.height) / 2)
+    let r = max(0, min(cornerRadius, min(rect.width, rect.height) / 2))
     let samples = samplePerimeter(in: rect, radius: r)
     guard samples.count >= 3 else {
       return RoundedRectangle(cornerRadius: r).path(in: rect)

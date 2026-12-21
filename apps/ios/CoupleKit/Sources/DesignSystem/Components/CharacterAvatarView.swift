@@ -1,9 +1,5 @@
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#endif
-
 /// 캐릭터 에셋 키(`character_me`, `character_partner`)에 해당하는 번들 이미지를 표시한다.
 /// 상대 프로필(`isPrimary == false`)은 `67×102` 둥근 카드(`radius 20`, `2px gray/900` 테두리, `bg/page` 배경)에
 /// 얼굴 위쪽을 확대 크롭하여 표시한다.
@@ -28,7 +24,7 @@ public struct CharacterAvatarView: View {
 
   @ViewBuilder
   private var primaryAvatar: some View {
-    if let bundledImage = loadBundledImage(named: assetKey) {
+    if let bundledImage = CoupleBundledImage.load(named: assetKey) {
       bundledImage
         .resizable()
         .scaledToFit()
@@ -51,7 +47,7 @@ public struct CharacterAvatarView: View {
     return ZStack(alignment: .center) {
       shape.fill(Tokens.colorBgPage)
 
-      if let bundledImage = loadBundledImage(named: assetKey) {
+      if let bundledImage = CoupleBundledImage.load(named: assetKey) {
         bundledImage
           .resizable()
           .scaledToFill()
@@ -70,7 +66,7 @@ public struct CharacterAvatarView: View {
     .frame(width: cardWidth, height: cardHeight)
     .clipShape(shape)
     .overlay(
-      shape.stroke(Tokens.colorGray900, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+      shape.stroke(Tokens.colorIconPrimary, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     )
   }
 
@@ -87,16 +83,5 @@ public struct CharacterAvatarView: View {
     }
     .frame(width: width, height: height)
     .accessibilityHidden(true)
-  }
-
-  private func loadBundledImage(named name: String) -> Image? {
-    #if canImport(UIKit)
-      guard let image = UIImage(named: name, in: .main, compatibleWith: nil) else {
-        return nil
-      }
-      return Image(uiImage: image)
-    #else
-      return nil
-    #endif
   }
 }

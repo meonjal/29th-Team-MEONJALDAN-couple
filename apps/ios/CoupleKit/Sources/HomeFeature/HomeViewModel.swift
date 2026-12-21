@@ -97,6 +97,10 @@ public struct LiveHomeFetcher: HomeFetching {
 
   public func fetchHome() async throws -> HomeSummary {
     let response = try await HomeAPI.getHome().data
+    return Self.map(response)
+  }
+
+  public static func map(_ response: GetHomeResponse) -> HomeSummary {
     let highlight: HomeHighlight? = response.latestHighlight.map { item in
       let type: HomeHighlightType =
         switch item.type {
@@ -137,6 +141,7 @@ public final class HomeViewModel {
   private let fetcher: HomeFetching
   private let analytics: AnalyticsTracking
   private var hasTrackedHomeViewed = false
+  private var loadGeneration: UInt64 = 0
 
   public init(
     fetcher: HomeFetching = LiveHomeFetcher(),
@@ -147,9 +152,12 @@ public final class HomeViewModel {
   }
 
   public func load() async {
+    loadGeneration &+= 1
+    let currentGeneration = loadGeneration
     state = .loading
     do {
       let summary = try await fetcher.fetchHome()
+      guard currentGeneration == loadGeneration, !Task.isCancelled else { return }
       state = .loaded(summary)
       if !hasTrackedHomeViewed {
         hasTrackedHomeViewed = true
@@ -162,7 +170,10 @@ public final class HomeViewModel {
           ]
         )
       }
+    } catch is CancellationError {
+      return
     } catch {
+      guard currentGeneration == loadGeneration, !Task.isCancelled else { return }
       state = .failed
     }
   }
@@ -176,12 +187,15 @@ public final class HomeViewModel {
     )
   }
 
-  public func tapFab() {
+  @discardableResult
+  public func tapFab() -> Bool {
+    guard !isRecordMenuExpanded else { return false }
     isRecordMenuExpanded = true
     analytics.track(
       event: "home_fab_clicked",
       properties: ["selected_tab": selectedTab.rawValue]
     )
+    return true
   }
 
   public func closeRecordMenu(method: HomeRecordMenuCloseMethod = .chevron) {
@@ -193,12 +207,15 @@ public final class HomeViewModel {
     )
   }
 
-  public func selectRecordAction(_ action: HomeRecordAction) {
+  @discardableResult
+  public func selectRecordAction(_ action: HomeRecordAction) -> Bool {
+    guard isRecordMenuExpanded else { return false }
     isRecordMenuExpanded = false
     analytics.track(
       event: "home_record_action_selected",
       properties: ["action": action.rawValue]
     )
+    return true
   }
 
   /// 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다.

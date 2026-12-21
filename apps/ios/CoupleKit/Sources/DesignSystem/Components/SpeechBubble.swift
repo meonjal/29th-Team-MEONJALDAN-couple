@@ -18,7 +18,7 @@ public struct SpeechBubble: View {
 
   public var body: some View {
     let ctaShape = WobblyRoundedRectangle(
-      cornerRadius: 13,
+      cornerRadius: Tokens.radiusFull,
       amplitude: 0.65,
       wavelength: 5.5,
       seed: 2.7
@@ -42,7 +42,7 @@ public struct SpeechBubble: View {
             .padding(.vertical, Tokens.spacingXs)
             .frame(minWidth: 45, minHeight: 26)
             .background(ctaShape.fill(Tokens.colorBgInverse))
-            .overlay(ctaShape.stroke(Tokens.colorGray900, lineWidth: 1))
+            .overlay(ctaShape.stroke(Tokens.colorBgInverse, lineWidth: 1))
         }
         .buttonStyle(.plain)
       }

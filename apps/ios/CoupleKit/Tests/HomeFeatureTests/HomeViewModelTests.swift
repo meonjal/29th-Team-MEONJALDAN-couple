@@ -1,3 +1,4 @@
+import APIClient
 import DesignSystem
 import Testing
 
@@ -192,22 +193,31 @@ struct HomeViewModelTests {
     )
   }
 
-  @Test func FAB_클릭_시_현재_선택된_탭과_함께_home_fab_clicked가_발화된다() {
+  @Test func FAB_클릭_시_현재_선택된_탭과_함께_home_fab_clicked가_중복_없이_발화된다() {
     let spy = SpyAnalyticsTracker()
     let viewModel = HomeViewModel(
       fetcher: StubHomeFetcher([.success(makeSampleSummary())]),
       analytics: spy
     )
 
-    viewModel.tapFab()
+    #expect(viewModel.tapFab() == true)
+    #expect(viewModel.tapFab() == false)
+    viewModel.closeRecordMenu(method: .chevron)
     viewModel.selectTab(.record)
-    viewModel.tapFab()
+    #expect(viewModel.tapFab() == true)
 
     let fabEvents = spy.events.filter { $0.name == "home_fab_clicked" }
     #expect(
       fabEvents == [
         TrackedEvent(name: "home_fab_clicked", properties: ["selected_tab": "home"]),
         TrackedEvent(name: "home_fab_clicked", properties: ["selected_tab": "record"]),
+      ]
+    )
+
+    let chevronCloseEvents = spy.events.filter { $0.name == "home_record_menu_closed" }
+    #expect(
+      chevronCloseEvents == [
+        TrackedEvent(name: "home_record_menu_closed", properties: ["close_method": "chevron"])
       ]
     )
   }
@@ -228,8 +238,10 @@ struct HomeViewModelTests {
     viewModel.closeRecordMenu(method: .chevron)
     #expect(viewModel.isRecordMenuExpanded == false)
 
+    #expect(viewModel.selectRecordAction(.write) == false)
+
     viewModel.tapFab()
-    viewModel.selectRecordAction(.doodle)
+    #expect(viewModel.selectRecordAction(.doodle) == true)
     #expect(viewModel.isRecordMenuExpanded == false)
 
     let closedEvents = spy.events.filter { $0.name == "home_record_menu_closed" }
@@ -245,5 +257,57 @@ struct HomeViewModelTests {
         TrackedEvent(name: "home_record_action_selected", properties: ["action": "doodle"])
       ]
     )
+  }
+
+  @Test func 취소_오류_발생_시_failed로_전이되지_않는다() async {
+    let viewModel = HomeViewModel(fetcher: StubHomeFetcher([.failure(CancellationError())]))
+
+    await viewModel.load()
+
+    #expect(viewModel.state == .loading)
+  }
+
+  @Test func LiveHomeFetcher_매핑이_DIARY_HEART_nil을_정확히_변환한다() {
+    let diaryResponse = GetHomeResponse(
+      myName: "지민",
+      partnerName: "서준",
+      daysTogether: 128,
+      unreadNotificationCount: 1,
+      myCharacterAssetKey: "character_me",
+      partnerCharacterAssetKey: "character_partner",
+      latestHighlight: HomeHighlightResponse(
+        type: .diary,
+        message: "일기",
+        ctaLabel: "읽기",
+        targetId: "d-1"
+      )
+    )
+    let heartResponse = GetHomeResponse(
+      myName: "지민",
+      partnerName: "서준",
+      daysTogether: 128,
+      unreadNotificationCount: 0,
+      myCharacterAssetKey: "character_me",
+      partnerCharacterAssetKey: "character_partner",
+      latestHighlight: HomeHighlightResponse(
+        type: .heart,
+        message: "마음",
+        ctaLabel: "나도 보내기",
+        targetId: "h-1"
+      )
+    )
+    let emptyResponse = GetHomeResponse(
+      myName: "지민",
+      partnerName: "서준",
+      daysTogether: 128,
+      unreadNotificationCount: 0,
+      myCharacterAssetKey: "character_me",
+      partnerCharacterAssetKey: "character_partner",
+      latestHighlight: nil
+    )
+
+    #expect(LiveHomeFetcher.map(diaryResponse).latestHighlight?.type == .diary)
+    #expect(LiveHomeFetcher.map(heartResponse).latestHighlight?.type == .heart)
+    #expect(LiveHomeFetcher.map(emptyResponse).latestHighlight == nil)
   }
 }

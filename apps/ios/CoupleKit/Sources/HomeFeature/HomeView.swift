@@ -1,10 +1,6 @@
 import DesignSystem
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#endif
-
 public struct HomeView: View {
   @State private var viewModel: HomeViewModel
   private let onNotificationTap: () -> Void
@@ -51,10 +47,12 @@ public struct HomeView: View {
             onSelectTab(tab)
           },
           onFabTap: {
-            withAnimation(.spring(duration: 0.22)) {
+            let expanded = withAnimation(.spring(duration: 0.22)) {
               viewModel.tapFab()
             }
-            onFabTap()
+            if expanded {
+              onFabTap()
+            }
           }
         )
       }
@@ -118,9 +116,11 @@ public struct HomeView: View {
           Text("\(summary.myName) ♥ \(summary.partnerName)")
             .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
             .foregroundStyle(Tokens.colorTextTitle)
+            .lineLimit(1)
           Text("함께한 지 D+\(summary.daysTogether)")
             .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeTitle))
             .foregroundStyle(Tokens.colorTextTitle)
+            .lineLimit(1)
         }
       }
       .padding(.horizontal, Tokens.spacingMl)
@@ -128,7 +128,7 @@ public struct HomeView: View {
 
       Spacer()
 
-      VStack(spacing: -12) {
+      VStack(spacing: -Tokens.spacingCompact) {
         ZStack {
           if let highlight = summary.latestHighlight {
             SpeechBubble(
@@ -178,10 +178,12 @@ public struct HomeView: View {
         VStack(spacing: Tokens.spacingSm) {
           ForEach(HomeRecordAction.allCases, id: \.self) { action in
             Button {
-              withAnimation(.spring(duration: 0.2)) {
+              let selected = withAnimation(.spring(duration: 0.2)) {
                 viewModel.selectRecordAction(action)
               }
-              onRecordAction(action)
+              if selected {
+                onRecordAction(action)
+              }
             } label: {
               recordActionIcon(for: action)
                 .foregroundStyle(Tokens.colorIconPrimary)
@@ -260,25 +262,8 @@ public struct HomeView: View {
     width: CGFloat,
     height: CGFloat
   ) -> some View {
-    #if canImport(UIKit)
-      if let uiImage = UIImage(named: assetName, in: .main, compatibleWith: nil) {
-        Image(uiImage: uiImage)
-          .renderingMode(.template)
-          .resizable()
-          .scaledToFit()
-          .frame(width: width, height: height)
-      } else {
-        Image(systemName: fallbackSystemName)
-          .resizable()
-          .scaledToFit()
-          .frame(width: width, height: height)
-      }
-    #else
-      Image(systemName: fallbackSystemName)
-        .resizable()
-        .scaledToFit()
-        .frame(width: width, height: height)
-    #endif
+    CoupleTemplateIcon(assetName: assetName, fallbackSystemName: fallbackSystemName)
+      .frame(width: width, height: height)
   }
 
   private var failedView: some View {

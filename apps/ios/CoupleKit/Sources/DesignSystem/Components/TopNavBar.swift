@@ -1,9 +1,5 @@
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#endif
-
 /// 명세: packages/design-tokens/components/TopNavBar.md
 public struct TopNavBar: View {
   private let title: String
@@ -33,7 +29,7 @@ public struct TopNavBar: View {
       HStack(spacing: Tokens.spacingMd) {
         Button(action: onNotificationTap) {
           ZStack(alignment: .bottomTrailing) {
-            iconView(assetName: "ic_paw_alarm", fallbackSystemName: "pawprint.fill")
+            CoupleTemplateIcon(assetName: "ic_paw_alarm", fallbackSystemName: "pawprint.fill")
               .foregroundStyle(Tokens.colorIconDisabled)
               .frame(width: 24, height: 24)
 
@@ -51,7 +47,7 @@ public struct TopNavBar: View {
           unreadNotificationCount > 0 ? "알림, 미읽음 \(unreadNotificationCount)건" : "알림")
 
         Button(action: onMenuTap) {
-          iconView(assetName: "ic_settings", fallbackSystemName: "gearshape.fill")
+          CoupleTemplateIcon(assetName: "ic_settings", fallbackSystemName: "gearshape.fill")
             .foregroundStyle(Tokens.colorIconDisabled)
             .frame(width: 22, height: 22)
             .frame(width: Tokens.spacingLg, height: Tokens.spacingLg)
@@ -66,7 +62,7 @@ public struct TopNavBar: View {
 
   @ViewBuilder
   private var logoView: some View {
-    if let bundledLogo = loadBundledImage(named: "ic_logo") {
+    if let bundledLogo = CoupleBundledImage.load(named: "ic_logo") {
       bundledLogo
         .resizable()
         .scaledToFit()
@@ -77,30 +73,5 @@ public struct TopNavBar: View {
         .foregroundStyle(Tokens.colorIconPrimary)
         .frame(width: 40, height: 40)
     }
-  }
-
-  @ViewBuilder
-  private func iconView(assetName: String, fallbackSystemName: String) -> some View {
-    if let bundled = loadBundledImage(named: assetName) {
-      bundled
-        .renderingMode(.template)
-        .resizable()
-        .scaledToFit()
-    } else {
-      Image(systemName: fallbackSystemName)
-        .resizable()
-        .scaledToFit()
-    }
-  }
-
-  private func loadBundledImage(named name: String) -> Image? {
-    #if canImport(UIKit)
-      guard let image = UIImage(named: name, in: .main, compatibleWith: nil) else {
-        return nil
-      }
-      return Image(uiImage: image)
-    #else
-      return nil
-    #endif
   }
 }
