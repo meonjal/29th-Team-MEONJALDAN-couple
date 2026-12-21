@@ -16,7 +16,7 @@ apps/android/
 
 - feature 모듈끼리는 의존하지 않는다. core는 feature에 의존하지 않는다. 화면 연결은 `:app`에서 한다. `pnpm native:check`가 막는다.
 - 새 feature: `feature/<name>/build.gradle.kts`를 `feature/home`처럼 만들고 `settings.gradle.kts`에 `include(":feature:<name>")`, `:app` 의존성에 추가한다.
-- 색·간격·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다.
+- 색·간격·모서리·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다. `pnpm tokens:check`가 막는다. 꼭 필요한 예외는 `// tokens-ignore: 이유`를 적는다.
 - ViewModel은 외부 의존(API 등)을 인터페이스로 받아 테스트에서 바꾼다. 예: `feature/home/HomeViewModel.kt`.
 - 패키지 이름: `com.meonjaldan.couple.<모듈 경로>`.
 - 앱 ID(`applicationId`)는 iOS 번들 ID와 같은 `app.meonjal.couple`이다. 코드 패키지 이름과 다르다.

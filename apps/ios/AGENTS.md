@@ -21,7 +21,7 @@ apps/ios/
 
 - Feature 타깃끼리는 의존하지 않는다. 공통 코드는 별도 타깃으로 옮기고, 화면 연결은 `App/`에서 한다. `pnpm native:check`가 막는다.
 - 새 Feature: `Package.swift`에 `.target(name: "<Name>Feature", dependencies: ["DesignSystem", .product(name: "APIClient", package: "APIClient")])`와 `products`, 테스트 타깃을 추가하고 `project.yml`의 앱 의존성에 product를 추가한다.
-- 색·간격·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다.
+- 색·간격·모서리·글자 크기는 `Tokens`만 쓴다. 값을 하드코딩하지 않는다. `pnpm tokens:check`가 막는다. 꼭 필요한 예외는 `// tokens-ignore: 이유`를 적는다.
 - ViewModel은 `@Observable`, 외부 의존(API 등)은 프로토콜로 받아 테스트에서 바꾼다. 예: `HomeFeature/HomeViewModel.swift`.
 
 ## 명령
