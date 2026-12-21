@@ -65,16 +65,17 @@ struct Character3DSceneTests {
     #expect(scene.crossEye < 0.01)
   }
 
-  @Test func 몸을_돌렸다_놓으면_정면으로_돌아온다() throws {
+  @Test func 몸통을_드래그하면_눈만_따라가고_다른_부위는_움직이지_않는다() throws {
     let scene = try makeScene(part: 2)
-    let front = scene.camera.eye
     scene.touchBegan(x: 0.5, y: 0.5)
     scene.touchMoved(x: 0.8, y: 0.5)
     _ = run(scene, seconds: 1)
-    #expect(scene.camera.eye.x < -0.9)
+    #expect(scene.gaze.x > 5)
+    #expect(scene.ears.allSatisfy { $0.value == 0 })
+    #expect(scene.pillow.value == 0)
 
     scene.touchEnded()
     #expect(!run(scene, seconds: 4))
-    #expect((scene.camera.eye - front).max() < 0.001)
+    #expect(abs(scene.gaze.x) < 0.02)
   }
 }

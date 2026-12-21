@@ -76,11 +76,11 @@
     }
 
     func draw(_ scene: Character3DScene, with encoder: MTLRenderCommandEncoder) {
-      let camera = scene.camera
+      typealias Camera = Character3DScene.Camera
       var uniforms = Uniforms(
-        right: SIMD4(camera.right, 0),
-        up: SIMD4(camera.up, 0),
-        eye: SIMD4(camera.eye, camera.span),
+        right: SIMD4(Camera.right, 0),
+        up: SIMD4(Camera.up, 0),
+        eye: SIMD4(Camera.eye, Camera.span),
         press: SIMD4(scene.pressPoint.x, scene.pressPoint.y, scene.pillow.value, scene.crossEye),
         motion: SIMD4(scene.ears[0].value, scene.ears[1].value, scene.gaze.x, scene.gaze.y),
         extra: SIMD4(scene.model.isCat ? 1 : 0, scene.tail.value, 0, 0)
@@ -89,11 +89,9 @@
       encoder.setVertexBytes(&uniforms, length: size, index: 1)
       encoder.setFragmentBytes(&uniforms, length: size, index: 1)
 
-      if camera.eye.z >= 0 {
-        encoder.setRenderPipelineState(groundPipeline)
-        encoder.setDepthStencilState(ignoreDepth)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-      }
+      encoder.setRenderPipelineState(groundPipeline)
+      encoder.setDepthStencilState(ignoreDepth)
+      encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
 
       encoder.setRenderPipelineState(solidPipeline)
       encoder.setDepthStencilState(writeDepth)

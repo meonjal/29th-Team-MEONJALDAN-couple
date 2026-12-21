@@ -30,14 +30,14 @@ node tools/scripts/pack-character-model.mjs viewer.html bunny model-v2.bin
 
 두 플랫폼이 같은 이름과 역할로 나뉜다.
 
-| 파일                     | 역할                                      |
-| ------------------------ | ----------------------------------------- |
-| `Character3DModel`       | 모델 파일 해석, 털 생성                   |
-| `Character3DCloth`       | 담요 천 시뮬레이션과 몸·바닥 충돌         |
-| `Character3DBlanketMesh` | 시뮬레이션 격자를 두께 있는 메시로 변환   |
-| `Character3DScene`       | 카메라·스프링·시선 상태, 터치한 부위 판정 |
-| `Character3DShaders`     | 원본 GLSL (iOS는 같은 식의 Metal)         |
-| `Character3DRenderer`    | 그림자 → 몸·담요 → 털 순서로 그리기       |
+| 파일                     | 역할                                    |
+| ------------------------ | --------------------------------------- |
+| `Character3DModel`       | 모델 파일 해석, 털 생성                 |
+| `Character3DCloth`       | 담요 천 시뮬레이션과 몸·바닥 충돌       |
+| `Character3DBlanketMesh` | 시뮬레이션 격자를 두께 있는 메시로 변환 |
+| `Character3DScene`       | 스프링·시선 상태, 터치한 부위 판정      |
+| `Character3DShaders`     | 원본 GLSL (iOS는 같은 식의 Metal)       |
+| `Character3DRenderer`    | 그림자 → 몸·담요 → 털 순서로 그리기     |
 
 담요와 털 테스트의 기대값은 원본 JS를 같은 입력으로 돌려 얻은 값이며 두 플랫폼이 공유한다.
 
@@ -50,6 +50,6 @@ node tools/scripts/pack-character-model.mjs viewer.html bunny model-v2.bin
 | 베개 누르기            | 누른 자리가 움푹 들어갔다가 복원              |
 | 코 탭                  | 눈이 몰리고 두 귀가 쫑긋                      |
 | 별 탭 / 고양이 꼬리 탭 | 두 귀(고양이는 꼬리도) 쫑긋 / 꼬리 흔들기     |
-| 그 외 드래그           | 회전. 손을 떼면 정면으로 돌아옴 (원본은 유지) |
+| 그 외 드래그           | 눈동자만 따라감. 원본의 회전 기능은 쓰지 않음 |
 
 터치 중에는 눈동자가 손가락을 따라간다. 움직임이 모두 멈추면 렌더링도 멈춘다.

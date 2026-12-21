@@ -3,15 +3,16 @@ import Foundation
 /// 캐릭터의 카메라·표정·물리 상태와 터치 인터랙션. 렌더러는 이 값을 읽어 그리기만 한다.
 /// 좌표계는 원본 메시를 따른다: x 오른쪽, -y 정면, z 위.
 final class Character3DScene {
-  struct Camera {
-    let right: SIMD3<Float>
-    let up: SIMD3<Float>
-    let eye: SIMD3<Float>
+  /// 정면에서 살짝 내려다보는 고정 카메라.
+  enum Camera {
+    private static let pitch: Float = 0.04
+    static let right = SIMD3<Float>(1, 0, 0)
+    static let up = SIMD3<Float>(0, sin(pitch), cos(pitch))
+    static let eye = SIMD3<Float>(0, -cos(pitch), sin(pitch))
     /// 화면 한 변에 담기는 길이
-    let span: Float
-
-    /// 내려다볼수록 모델을 화면 가운데로 옮기는 기준 높이
-    var centerHeight: Float { 323.4 - 62 * max(0, eye.z - 0.04) }
+    static let span: Float = 756
+    /// 화면 가운데에 오는 높이
+    static let centerHeight: Float = 323.4
   }
 
   struct Spring {
@@ -22,7 +23,6 @@ final class Character3DScene {
 
   private enum Gesture {
     case none
-    case rotate
     case ear(Int)
     case pillow
     case blanket(angle: Float)
@@ -36,8 +36,6 @@ final class Character3DScene {
     let coordinate: SIMD2<Float>
   }
 
-  static let restPitch: Float = 0.04
-  private static let pitchRange: ClosedRange<Float> = -0.11...1.14
   private static let clothInterval: Float = 1 / 72
   private static let minimumPressDuration: Float = 0.135
   private static let crossEyeDuration: Float = 0.76
@@ -56,17 +54,11 @@ final class Character3DScene {
 
   private let cloth: Character3DCloth
   private var clothTime: Float = 0
-  private var yaw: Float = 0
-  private var pitch = restPitch
-  private var targetYaw: Float = 0
-  private var targetPitch = restPitch
   private var gazeTarget = SIMD2<Float>.zero
 
   private var gesture = Gesture.none
   private var startPoint = SIMD2<Float>.zero
   private var drag = SIMD2<Float>.zero
-  private var startYaw: Float = 0
-  private var startPitch: Float = 0
   private var pressElapsed: Float = 0
   private var pillowReleaseDelay: Float = 0
   private var crossEyeRemaining: Float = 0
@@ -78,25 +70,12 @@ final class Character3DScene {
     blanket = Character3DBlanketMesh(cloth: cloth)
   }
 
-  var camera: Camera {
-    Camera(
-      right: [cos(yaw), sin(yaw), 0],
-      up: [-sin(yaw) * sin(pitch), cos(yaw) * sin(pitch), cos(pitch)],
-      eye: [sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch)],
-      span: 756 + 167 * abs(sin(2 * (pitch - Self.restPitch)))
-    )
-  }
-
   // MARK: - 터치 (뷰 왼쪽 위 0,0 ~ 오른쪽 아래 1,1)
 
   func touchBegan(x: Float, y: Float) {
     startPoint = worldPoint(x, y)
     drag = .zero
-    startYaw = yaw
-    startPitch = pitch
-    targetYaw = yaw
-    targetPitch = pitch
-    gesture = .rotate
+    gesture = .none
     look(at: startPoint)
     if let hit = pick(startPoint) { beginGesture(hit) }
   }
@@ -109,19 +88,13 @@ final class Character3DScene {
     switch gesture {
     case .none, .poke:
       break
-    case .rotate:
-      targetYaw = startYaw - drag.x * 0.0072
-      targetPitch = (startPitch - drag.y * 0.0041).clamped(to: Self.pitchRange)
     case .ear(let index):
       let lift: Float = index == 0 ? -0.35 : 0.35
-      ears[index].target = ((-drag.x * cos(yaw) + drag.y * lift) * 0.005).clamped(to: -0.27...0.27)
+      ears[index].target = ((-drag.x + drag.y * lift) * 0.005).clamped(to: -0.27...0.27)
     case .pillow:
       if let hit = pick(point), hit.part == Character3DPart.pillow { setPressPoint(hit) }
     case .blanket(let angle):
-      cloth.move(
-        outward: drag.x * sin(angle - yaw) + drag.y * sin(pitch) * cos(yaw - angle),
-        upward: drag.y * cos(pitch)
-      )
+      cloth.move(outward: drag.x * sin(angle), upward: drag.y)
     }
   }
 
@@ -132,13 +105,9 @@ final class Character3DScene {
     case .pillow:
       pillowReleaseDelay = max(0, Self.minimumPressDuration - pressElapsed)
       if pillowReleaseDelay == 0 { pillow.target = 0 }
-    case .rotate:
-      // 홈 화면에서는 항상 정면을 보도록 가까운 방향으로 돌아온다.
-      targetYaw = (yaw / (2 * .pi)).rounded() * 2 * .pi
     default:
       break
     }
-    targetPitch = Self.restPitch
     ears[0].target = 0
     ears[1].target = 0
     cloth.drop()
@@ -200,7 +169,7 @@ final class Character3DScene {
   }
 
   private func look(at point: SIMD2<Float>) {
-    gazeTarget = [12.2 * tanh(point.x / 147) * cos(yaw), 3.5 * tanh(point.y / 138)]
+    gazeTarget = [12.2 * tanh(point.x / 147), 3.5 * tanh(point.y / 138)]
     gazeHoldRemaining = 0
   }
 
@@ -214,7 +183,6 @@ final class Character3DScene {
   func advance(by elapsed: Float) -> Update {
     let dt = elapsed.clamped(to: 0.001...0.045)
     let timersActive = advanceTimers(dt)
-    let cameraMoving = advanceCamera(dt)
 
     var springsMoving = false
     for index in ears.indices {
@@ -243,7 +211,7 @@ final class Character3DScene {
 
     let blanketChanged = advanceCloth(dt)
     return Update(
-      needsNextFrame: timersActive || cameraMoving || springsMoving || eyesMoving || cloth.isBusy,
+      needsNextFrame: timersActive || springsMoving || eyesMoving || cloth.isBusy,
       blanketChanged: blanketChanged
     )
   }
@@ -262,18 +230,6 @@ final class Character3DScene {
     var pressing = false
     if case .pillow = gesture { pressing = pressElapsed < Self.minimumPressDuration }
     return pressing || pillowReleaseDelay > 0 || crossEyeRemaining > 0 || gazeHoldRemaining > 0
-  }
-
-  private func advanceCamera(_ dt: Float) -> Bool {
-    guard abs(targetYaw - yaw) + abs(targetPitch - pitch) > 0.0001 else {
-      yaw = targetYaw
-      pitch = targetPitch
-      return false
-    }
-    let follow = 1 - exp(-dt * 12)
-    yaw += (targetYaw - yaw) * follow
-    pitch += (targetPitch - pitch) * follow
-    return true
   }
 
   private func advanceCloth(_ dt: Float) -> Bool {
@@ -295,17 +251,16 @@ final class Character3DScene {
   // MARK: - 터치한 부위 찾기
 
   private func worldPoint(_ x: Float, _ y: Float) -> SIMD2<Float> {
-    [(x - 0.5) * camera.span, (0.5 - y) * camera.span]
+    [(x - 0.5) * Camera.span, (0.5 - y) * Camera.span]
   }
 
   private func pick(_ point: SIMD2<Float>) -> Hit? {
-    let camera = camera
-    let candidates = [model.mesh, blanket.mesh].compactMap { nearestHit($0, point, camera) }
+    let candidates = [model.mesh, blanket.mesh].compactMap { nearestHit($0, point) }
     return candidates.max { $0.depth < $1.depth }?.hit
   }
 
   /// 정사영이라 화면에 투영한 삼각형 안에 점이 들어가는지만 보면 된다.
-  private func nearestHit(_ mesh: Character3DMesh, _ point: SIMD2<Float>, _ camera: Camera)
+  private func nearestHit(_ mesh: Character3DMesh, _ point: SIMD2<Float>)
     -> (hit: Hit, depth: Float)?
   {
     let floats = Character3DVertex.floatCount
@@ -314,10 +269,10 @@ final class Character3DScene {
         let isStar = Int(vertices[i + 6]) == Character3DPart.star
         let x = vertices[i] - (isStar ? 4 : 0)
         let y = vertices[i + 1] - (isStar ? 26 : 0)
-        let z = vertices[i + 2] - (isStar ? 5 : 0) - camera.centerHeight
+        let z = vertices[i + 2] - (isStar ? 5 : 0) - Camera.centerHeight
         return [
-          x * camera.right.x + y * camera.right.y - point.x,
-          x * camera.up.x + y * camera.up.y + z * camera.up.z - point.y,
+          x * Camera.right.x + y * Camera.right.y - point.x,
+          x * Camera.up.x + y * Camera.up.y + z * Camera.up.z - point.y,
         ]
       }
 
@@ -341,7 +296,7 @@ final class Character3DScene {
             + wc * vertices[ic * floats + field]
         }
         let position = SIMD3<Float>(value(0), value(1), value(2))
-        let depth = (position * camera.eye).sum()
+        let depth = (position * Camera.eye).sum()
         if best == nil || depth > best!.depth {
           let hit = Hit(
             part: Int(value(6).rounded()),
