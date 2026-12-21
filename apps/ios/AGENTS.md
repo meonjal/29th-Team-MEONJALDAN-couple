@@ -36,6 +36,23 @@ apps/ios/
 
 - API 주소는 `project.yml`의 `API_BASE_URL` 빌드 설정에서 Info.plist로 들어간다.
 
+## TestFlight 업로드
+
+빌드하는 맥에 `Apple Distribution` 인증서(비밀키 포함)와 `Couple App Store` 프로파일을 설치하고, Xcode에 팀(`DB2QTSWS2C`) 계정으로 로그인해 둔다. `.p12`, `.mobileprovision`, `.p8`은 커밋하지 않는다.
+
+1. `project.yml`의 `CURRENT_PROJECT_VERSION`을 올린다. 같은 번호는 다시 올릴 수 없다.
+2. `apps/ios`에서 실행한다.
+
+```sh
+pnpm nx run ios:generate
+xcodebuild -project Couple.xcodeproj -scheme Couple -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath build/Couple.xcarchive archive
+xcodebuild -exportArchive -archivePath build/Couple.xcarchive \
+  -exportPath build/export -exportOptionsPlist ExportOptions.plist
+```
+
+`ExportOptions.plist`는 IPA만 만든다. 바로 업로드하려면 복사본의 `destination`을 `upload`로 바꿔 쓴다.
+
 ## 테스트
 
 - Swift Testing(`import Testing`)을 쓴다. `CoupleKit/Tests/`에 기능별로 둔다.
