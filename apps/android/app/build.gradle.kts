@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.meonjaldan.couple"
+        applicationId = "app.meonjal.couple"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
