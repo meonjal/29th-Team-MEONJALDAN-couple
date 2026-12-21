@@ -78,15 +78,17 @@ class Character3DSceneTest {
     }
 
     @Test
-    fun `몸을 돌렸다 놓으면 정면으로 돌아온다`() {
+    fun `몸통을 드래그하면 눈만 따라가고 다른 부위는 움직이지 않는다`() {
         val scene = makeScene(part = 2)
         scene.touchBegan(0.5f, 0.5f)
         scene.touchMoved(0.8f, 0.5f)
         scene.run(1f)
-        assertTrue(scene.camera.eye[0] < -0.9f)
+        assertTrue(scene.gazeX > 5f)
+        assertTrue(scene.ears.all { it.value == 0f })
+        assertEquals(0f, scene.pillow.value, 0f)
 
         scene.touchEnded()
         assertFalse(scene.run(4f))
-        assertTrue(abs(scene.camera.eye[0]) < 0.001f)
+        assertTrue(abs(scene.gazeX) < 0.02f)
     }
 }

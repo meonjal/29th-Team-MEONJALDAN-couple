@@ -7,7 +7,6 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -19,19 +18,18 @@ import kotlin.math.tanh
 internal class Character3DScene(
     val model: Character3DModel,
 ) {
-    class Camera(
-        yaw: Float,
-        pitch: Float,
-    ) {
-        val right = floatArrayOf(cos(yaw), sin(yaw), 0f)
-        val up = floatArrayOf(-sin(yaw) * sin(pitch), cos(yaw) * sin(pitch), cos(pitch))
-        val eye = floatArrayOf(sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch))
+    /** 정면에서 살짝 내려다보는 고정 카메라. */
+    object Camera {
+        private const val PITCH = 0.04f
+        val right = floatArrayOf(1f, 0f, 0f)
+        val up = floatArrayOf(0f, sin(PITCH), cos(PITCH))
+        val eye = floatArrayOf(0f, -cos(PITCH), sin(PITCH))
 
         /** 화면 한 변에 담기는 길이 */
-        val span = 756 + 167 * abs(sin(2 * (pitch - REST_PITCH)))
+        const val SPAN = 756f
 
-        /** 내려다볼수록 모델을 화면 가운데로 옮기는 기준 높이 */
-        val centerHeight = 323.4f - 62 * max(0f, eye[2] - 0.04f)
+        /** 화면 가운데에 오는 높이 */
+        const val CENTER_HEIGHT = 323.4f
     }
 
     class Spring {
@@ -68,8 +66,6 @@ internal class Character3DScene(
 
     private sealed interface Gesture {
         data object None : Gesture
-
-        data object Rotate : Gesture
 
         data class Ear(
             val index: Int,
@@ -118,15 +114,10 @@ internal class Character3DScene(
         private set
 
     val blanketMesh: Character3DMesh get() = blanket.mesh
-    val camera: Camera get() = Camera(yaw, pitch)
 
     private val cloth = Character3DCloth(model.clothSeed, model.isCat)
     private val blanket = Character3DBlanketMesh(cloth)
     private var clothTime = 0f
-    private var yaw = 0f
-    private var pitch = REST_PITCH
-    private var targetYaw = 0f
-    private var targetPitch = REST_PITCH
     private var gazeTargetX = 0f
     private var gazeTargetZ = 0f
 
@@ -135,8 +126,6 @@ internal class Character3DScene(
     private var startY = 0f
     private var dragX = 0f
     private var dragY = 0f
-    private var startYaw = 0f
-    private var startPitch = 0f
     private var pressElapsed = 0f
     private var pillowReleaseDelay = 0f
     private var crossEyeRemaining = 0f
@@ -152,11 +141,7 @@ internal class Character3DScene(
         startY = worldY(y)
         dragX = 0f
         dragY = 0f
-        startYaw = yaw
-        startPitch = pitch
-        targetYaw = yaw
-        targetPitch = pitch
-        gesture = Gesture.Rotate
+        gesture = Gesture.None
         lookAt(startX, startY)
         pick(startX, startY)?.let(::beginGesture)
     }
@@ -174,14 +159,9 @@ internal class Character3DScene(
         when (val current = gesture) {
             Gesture.None, Gesture.Poke -> {}
 
-            Gesture.Rotate -> {
-                targetYaw = startYaw - dragX * 0.0072f
-                targetPitch = (startPitch - dragY * 0.0041f).coerceIn(MIN_PITCH, MAX_PITCH)
-            }
-
             is Gesture.Ear -> {
                 val lift = if (current.index == 0) -0.35f else 0.35f
-                ears[current.index].target = ((-dragX * cos(yaw) + dragY * lift) * 0.005f).coerceIn(-0.27f, 0.27f)
+                ears[current.index].target = ((-dragX + dragY * lift) * 0.005f).coerceIn(-0.27f, 0.27f)
             }
 
             Gesture.Pillow -> {
@@ -189,10 +169,7 @@ internal class Character3DScene(
             }
 
             is Gesture.Blanket -> {
-                cloth.move(
-                    outward = dragX * sin(current.angle - yaw) + dragY * sin(pitch) * cos(yaw - current.angle),
-                    upward = dragY * cos(pitch),
-                )
+                cloth.move(outward = dragX * sin(current.angle), upward = dragY)
             }
         }
     }
@@ -204,11 +181,6 @@ internal class Character3DScene(
             pillowReleaseDelay = max(0f, MINIMUM_PRESS_SECONDS - pressElapsed)
             if (pillowReleaseDelay == 0f) pillow.target = 0f
         }
-        if (current == Gesture.Rotate) {
-            // 홈 화면에서는 항상 정면을 보도록 가까운 방향으로 돌아온다.
-            targetYaw = round(yaw / TWO_PI) * TWO_PI
-        }
-        targetPitch = REST_PITCH
         ears.forEach { it.target = 0f }
         cloth.drop()
         gesture = Gesture.None
@@ -276,7 +248,7 @@ internal class Character3DScene(
         x: Float,
         y: Float,
     ) {
-        gazeTargetX = 12.2f * tanh(x / 147) * cos(yaw)
+        gazeTargetX = 12.2f * tanh(x / 147)
         gazeTargetZ = 3.5f * tanh(y / 138)
         gazeHoldRemaining = 0f
     }
@@ -288,12 +260,11 @@ internal class Character3DScene(
     fun advance(elapsed: Float): Update {
         val dt = elapsed.coerceIn(0.001f, 0.045f)
         val timersActive = advanceTimers(dt)
-        val cameraMoving = advanceCamera(dt)
         val springsMoving = advanceSprings(dt)
         val eyesMoving = advanceEyes(dt)
         val blanketChanged = advanceCloth(dt)
         return Update(
-            needsNextFrame = timersActive || cameraMoving || springsMoving || eyesMoving || cloth.isBusy,
+            needsNextFrame = timersActive || springsMoving || eyesMoving || cloth.isBusy,
             blanketChanged = blanketChanged,
         )
     }
@@ -314,18 +285,6 @@ internal class Character3DScene(
         }
         val pressing = gesture == Gesture.Pillow && pressElapsed < MINIMUM_PRESS_SECONDS
         return pressing || pillowReleaseDelay > 0 || crossEyeRemaining > 0 || gazeHoldRemaining > 0
-    }
-
-    private fun advanceCamera(dt: Float): Boolean {
-        if (abs(targetYaw - yaw) + abs(targetPitch - pitch) <= 0.0001f) {
-            yaw = targetYaw
-            pitch = targetPitch
-            return false
-        }
-        val follow = 1 - exp(-dt * 12)
-        yaw += (targetYaw - yaw) * follow
-        pitch += (targetPitch - pitch) * follow
-        return true
     }
 
     private fun advanceSprings(dt: Float): Boolean {
@@ -369,27 +328,24 @@ internal class Character3DScene(
 
     // region 터치한 부위 찾기
 
-    private fun worldX(x: Float): Float = (x - 0.5f) * camera.span
+    private fun worldX(x: Float): Float = (x - 0.5f) * Camera.SPAN
 
-    private fun worldY(y: Float): Float = (0.5f - y) * camera.span
+    private fun worldY(y: Float): Float = (0.5f - y) * Camera.SPAN
 
     private fun pick(
         x: Float,
         y: Float,
-    ): Hit? {
-        val camera = camera
-        return listOfNotNull(
-            nearestHit(model.mesh, x, y, camera),
-            nearestHit(blanket.mesh, x, y, camera),
+    ): Hit? =
+        listOfNotNull(
+            nearestHit(model.mesh, x, y),
+            nearestHit(blanket.mesh, x, y),
         ).maxByOrNull { it.depth }
-    }
 
     /** 정사영이라 화면에 투영한 삼각형 안에 점이 들어가는지만 보면 된다. */
     private fun nearestHit(
         mesh: Character3DMesh,
         pointX: Float,
         pointY: Float,
-        camera: Camera,
     ): Hit? {
         val vertices = mesh.vertices
         val count = vertices.size / VERTEX_FLOATS
@@ -400,9 +356,9 @@ internal class Character3DScene(
             val isStar = vertices[i + 6].toInt() == Character3DPart.STAR
             val x = vertices[i] - if (isStar) 4 else 0
             val y = vertices[i + 1] - if (isStar) 26 else 0
-            val z = vertices[i + 2] - (if (isStar) 5 else 0) - camera.centerHeight
-            screenX[vertex] = x * camera.right[0] + y * camera.right[1] - pointX
-            screenY[vertex] = x * camera.up[0] + y * camera.up[1] + z * camera.up[2] - pointY
+            val z = vertices[i + 2] - (if (isStar) 5 else 0) - Camera.CENTER_HEIGHT
+            screenX[vertex] = x * Camera.right[0] + y * Camera.right[1] - pointX
+            screenY[vertex] = x * Camera.up[0] + y * Camera.up[1] + z * Camera.up[2] - pointY
         }
 
         var best: Hit? = null
@@ -426,7 +382,7 @@ internal class Character3DScene(
             val x = value(0)
             val y = value(1)
             val z = value(2)
-            val depth = x * camera.eye[0] + y * camera.eye[1] + z * camera.eye[2]
+            val depth = x * Camera.eye[0] + y * Camera.eye[1] + z * Camera.eye[2]
             if (best == null || depth > best.depth) {
                 best = Hit(value(6).roundToInt(), x, y, z, value(8), value(9), depth)
             }
@@ -437,9 +393,6 @@ internal class Character3DScene(
     // endregion
 
     private companion object {
-        const val REST_PITCH = 0.04f
-        const val MIN_PITCH = -0.11f
-        const val MAX_PITCH = 1.14f
         const val TWO_PI = 2 * PI.toFloat()
         const val CLOTH_INTERVAL = 1f / 72
         const val MINIMUM_PRESS_SECONDS = 0.135f

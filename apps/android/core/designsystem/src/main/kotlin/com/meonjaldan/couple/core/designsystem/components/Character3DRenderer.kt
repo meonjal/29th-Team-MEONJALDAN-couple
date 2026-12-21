@@ -109,7 +109,6 @@ internal class Character3DRenderer(
         width: Int,
         height: Int,
     ) {
-        val camera = scene.camera
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDepthMask(true)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
@@ -124,16 +123,14 @@ internal class Character3DRenderer(
 
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
-        if (camera.eye[2] >= 0) {
-            GLES30.glBindVertexArray(0)
-            use(ground, camera)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6)
-        }
+        GLES30.glBindVertexArray(0)
+        use(ground)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6)
 
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LEQUAL)
-        use(character, camera)
+        use(character)
         setPose()
         GLES30.glUniform1i(character.location("hair"), 0)
         body.drawTriangles()
@@ -145,15 +142,12 @@ internal class Character3DRenderer(
         fur.drawLines()
     }
 
-    private fun use(
-        program: Program,
-        camera: Character3DScene.Camera,
-    ) {
+    private fun use(program: Program) {
         GLES30.glUseProgram(program.id)
-        GLES30.glUniform3fv(program.location("rightV"), 1, camera.right, 0)
-        GLES30.glUniform3fv(program.location("upV"), 1, camera.up, 0)
-        GLES30.glUniform3fv(program.location("eyeV"), 1, camera.eye, 0)
-        GLES30.glUniform1f(program.location("span"), camera.span)
+        GLES30.glUniform3fv(program.location("rightV"), 1, Character3DScene.Camera.right, 0)
+        GLES30.glUniform3fv(program.location("upV"), 1, Character3DScene.Camera.up, 0)
+        GLES30.glUniform3fv(program.location("eyeV"), 1, Character3DScene.Camera.eye, 0)
+        GLES30.glUniform1f(program.location("span"), Character3DScene.Camera.SPAN)
         GLES30.glUniform1f(program.location("cat"), if (scene.model.isCat) 1f else 0f)
     }
 
