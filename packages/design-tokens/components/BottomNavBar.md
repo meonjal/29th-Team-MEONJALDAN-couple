@@ -16,17 +16,18 @@
 ## 레이아웃
 
 - 하단 배경: `color.bg.nav-fade` 66% → 100% 세로 그라데이션
-- 좌측~중앙: `홈` · `기록` 2개 탭을 감싸는 캡슐형 바 (`radius.full`, 좌우 패딩 `spacing.xl`)
-- 우측: 원형 기록 추가 버튼(FAB, `radius.full`, `+` 아이콘)
+- 좌측~중앙: `color.bg.muted` 알약 컨테이너(`radius.full`, 내부 패딩 `spacing.xs`) 안에 `홈`(`ic_home`) · `기록`(`ic_journal`) 2개 탭 배치, 선택된 탭만 흰 알약(`color.bg.surface`, `radius.full`)으로 강조
+- 우측: 검정 원형 기록 추가 버튼(FAB, `60×60`, `radius.full`, 흰색 펜 `ic_draw` 아이콘)
 
 ## 토큰
 
 | 부분                  | 토큰 / 스타일                                                          |
 | --------------------- | ---------------------------------------------------------------------- |
 | 하단 그라데이션       | `color.bg.nav-fade` (alpha 0.66 → 1.0)                                 |
-| 탭 바 배경            | `color.bg.surface`, 모서리 `radius.full`, 그림자 `color.shadow.bubble` |
+| 탭 컨테이너 배경      | `color.bg.muted`, 모서리 `radius.full`, 내부 패딩 `spacing.xs`         |
+| 선택 탭 알약 배경     | `color.bg.surface`, 모서리 `radius.full`, 그림자 `color.shadow.bubble` |
 | 활성 탭 아이콘/글자   | `color.icon.primary` / `color.text.primary`                            |
 | 비활성 탭 아이콘/글자 | `color.icon.secondary` / `color.text.secondary`                        |
 | 탭 라벨 크기          | `font-size.xs`                                                         |
-| 탭 바 좌우 패딩       | `spacing.xl`                                                           |
-| FAB 배경 / 아이콘     | `color.bg.inverse` / `color.icon.inverse`, `radius.full`               |
+| FAB 크기 / 배경       | `60×60`, `color.bg.inverse`, `radius.full`                             |
+| FAB 아이콘            | `ic_draw` (`24×24`), `color.icon.inverse`                              |
