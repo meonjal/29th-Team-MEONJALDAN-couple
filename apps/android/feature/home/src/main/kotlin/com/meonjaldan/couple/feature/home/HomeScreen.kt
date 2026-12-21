@@ -1,6 +1,11 @@
 package com.meonjaldan.couple.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,23 +13,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
+import com.meonjaldan.couple.core.designsystem.R
 import com.meonjaldan.couple.core.designsystem.components.BottomNavBar
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
 import com.meonjaldan.couple.core.designsystem.components.CharacterAvatar
@@ -42,14 +59,17 @@ fun HomeRoute(
     onSelectTab: (BottomNavTab) -> Unit = {},
     onFabTap: () -> Unit = {},
     onHighlightTap: (HomeHighlight) -> Unit = {},
+    onRecordAction: (HomeRecordAction) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val selectedTab by viewModel.selectedTab.collectAsState()
+    val isRecordMenuExpanded by viewModel.isRecordMenuExpanded.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
 
     HomeScreen(
         state = state,
         selectedTab = selectedTab,
+        isRecordMenuExpanded = isRecordMenuExpanded,
         onRetry = viewModel::load,
         onNotificationTap = onNotificationTap,
         onMenuTap = onMenuTap,
@@ -60,6 +80,11 @@ fun HomeRoute(
         onFabTap = {
             viewModel.tapFab()
             onFabTap()
+        },
+        onCloseRecordMenu = viewModel::closeRecordMenu,
+        onRecordAction = { action ->
+            viewModel.selectRecordAction(action)
+            onRecordAction(action)
         },
         onHighlightTap = {
             viewModel.consumeHighlight()?.let(onHighlightTap)
@@ -72,54 +97,154 @@ fun HomeScreen(
     state: HomeUiState,
     selectedTab: BottomNavTab,
     onRetry: () -> Unit,
+    isRecordMenuExpanded: Boolean = false,
     onNotificationTap: () -> Unit = {},
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
     onFabTap: () -> Unit = {},
+    onCloseRecordMenu: () -> Unit = {},
+    onRecordAction: (HomeRecordAction) -> Unit = {},
     onHighlightTap: () -> Unit = {},
 ) {
     val unreadCount = (state as? HomeUiState.Loaded)?.summary?.unreadNotificationCount ?: 0
 
-    Column(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Tokens.colorBgPage)
+                    .statusBarsPadding(),
+        ) {
+            TopNavBar(
+                unreadNotificationCount = unreadCount,
+                onNotificationTap = onNotificationTap,
+                onMenuTap = onMenuTap,
+            )
+
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (state) {
+                    HomeUiState.Loading -> {
+                        HomeLoadingContent()
+                    }
+
+                    is HomeUiState.Loaded -> {
+                        HomeLoadedContent(
+                            summary = state.summary,
+                            onHighlightTap = onHighlightTap,
+                        )
+                    }
+
+                    HomeUiState.Failed -> {
+                        HomeFailedContent(onRetry = onRetry)
+                    }
+                }
+            }
+
+            BottomNavBar(
+                selectedTab = selectedTab,
+                onSelectTab = onSelectTab,
+                onFabTap = onFabTap,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isRecordMenuExpanded,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            HomeRecordSpeedDialOverlay(
+                onDismiss = onCloseRecordMenu,
+                onSelectAction = onRecordAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeRecordSpeedDialOverlay(
+    onDismiss: () -> Unit,
+    onSelectAction: (HomeRecordAction) -> Unit,
+) {
+    Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(Tokens.colorBgPage)
-                .statusBarsPadding(),
+                .background(Tokens.colorBgDim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        contentAlignment = Alignment.BottomEnd,
     ) {
-        TopNavBar(
-            unreadNotificationCount = unreadCount,
-            onNotificationTap = onNotificationTap,
-            onMenuTap = onMenuTap,
-        )
-
-        Box(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier =
+                Modifier
+                    .navigationBarsPadding()
+                    .padding(end = Tokens.spacingMl, bottom = Tokens.spacingMd),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Tokens.spacingCompact),
         ) {
-            when (state) {
-                HomeUiState.Loading -> {
-                    HomeLoadingContent()
-                }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Tokens.spacingSm),
+            ) {
+                HomeRecordAction.entries.forEach { action ->
+                    val (iconRes, iconWidth, iconHeight) =
+                        when (action) {
+                            HomeRecordAction.Question -> Triple(R.drawable.ic_record_question, 30.dp, 27.dp)
+                            HomeRecordAction.Write -> Triple(R.drawable.ic_record_write, 28.dp, 28.dp)
+                            HomeRecordAction.Doodle -> Triple(R.drawable.ic_record_doodle, 28.dp, 28.dp)
+                            HomeRecordAction.Camera -> Triple(R.drawable.ic_record_camera, 32.dp, 32.dp)
+                        }
 
-                is HomeUiState.Loaded -> {
-                    HomeLoadedContent(
-                        summary = state.summary,
-                        onHighlightTap = onHighlightTap,
-                    )
-                }
-
-                HomeUiState.Failed -> {
-                    HomeFailedContent(onRetry = onRetry)
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(60.dp)
+                                .shadow(
+                                    elevation = 4.dp,
+                                    shape = CircleShape,
+                                    ambientColor = Tokens.colorShadowFab,
+                                    spotColor = Tokens.colorShadowFab,
+                                ).clip(CircleShape)
+                                .background(Tokens.colorBgSubtle)
+                                .semantics { contentDescription = action.contentDescription }
+                                .clickable(role = Role.Button) { onSelectAction(action) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = null,
+                            tint = Tokens.colorIconPrimary,
+                            modifier = Modifier.size(width = iconWidth, height = iconHeight),
+                        )
+                    }
                 }
             }
-        }
 
-        BottomNavBar(
-            selectedTab = selectedTab,
-            onSelectTab = onSelectTab,
-            onFabTap = onFabTap,
-        )
+            Box(
+                modifier =
+                    Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(Tokens.colorBgInverse)
+                        .semantics { contentDescription = "기록 메뉴 닫기" }
+                        .clickable(role = Role.Button, onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_chevron_down),
+                    contentDescription = null,
+                    tint = Tokens.colorIconInverse,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
     }
 }
 

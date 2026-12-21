@@ -224,4 +224,33 @@ class HomeViewModelTest {
             fabEvents,
         )
     }
+
+    @Test
+    fun `FAB 스피드다이얼 열기 닫기 및 액션 선택 시 상태와 이벤트가 갱신된다`() {
+        val spy = SpyAnalyticsTracker()
+        val viewModel = HomeViewModel(fetcher = { sampleSummary() }, analytics = spy)
+
+        assertEquals(false, viewModel.isRecordMenuExpanded.value)
+
+        viewModel.tapFab()
+        assertEquals(true, viewModel.isRecordMenuExpanded.value)
+
+        viewModel.closeRecordMenu()
+        assertEquals(false, viewModel.isRecordMenuExpanded.value)
+
+        viewModel.tapFab()
+        viewModel.selectRecordAction(HomeRecordAction.Doodle)
+        assertEquals(false, viewModel.isRecordMenuExpanded.value)
+
+        val actionEvents = spy.events.filter { it.name == "home_record_action_selected" }
+        assertEquals(
+            listOf(
+                TrackedEvent(
+                    name = "home_record_action_selected",
+                    properties = mapOf("action" to "doodle"),
+                ),
+            ),
+            actionEvents,
+        )
+    }
 }

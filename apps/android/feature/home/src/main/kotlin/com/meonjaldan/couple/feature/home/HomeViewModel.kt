@@ -15,6 +15,16 @@ enum class HomeHighlightType {
     HEART,
 }
 
+enum class HomeRecordAction(
+    val analyticsValue: String,
+    val contentDescription: String,
+) {
+    Question("question", "오늘의 질문 기록"),
+    Write("write", "글쓰기"),
+    Doodle("doodle", "낙서하기"),
+    Camera("camera", "사진 찍기"),
+}
+
 data class HomeHighlight(
     val type: HomeHighlightType,
     val message: String,
@@ -88,6 +98,9 @@ class HomeViewModel(
     private val _selectedTab = MutableStateFlow(BottomNavTab.Home)
     val selectedTab: StateFlow<BottomNavTab> = _selectedTab.asStateFlow()
 
+    private val _isRecordMenuExpanded = MutableStateFlow(false)
+    val isRecordMenuExpanded: StateFlow<Boolean> = _isRecordMenuExpanded.asStateFlow()
+
     private var hasTrackedHomeViewed = false
 
     fun load() {
@@ -126,9 +139,22 @@ class HomeViewModel(
     }
 
     fun tapFab() {
+        _isRecordMenuExpanded.value = true
         analytics.track(
             event = "home_fab_clicked",
             properties = mapOf("selected_tab" to _selectedTab.value.analyticsValue),
+        )
+    }
+
+    fun closeRecordMenu() {
+        _isRecordMenuExpanded.value = false
+    }
+
+    fun selectRecordAction(action: HomeRecordAction) {
+        _isRecordMenuExpanded.value = false
+        analytics.track(
+            event = "home_record_action_selected",
+            properties = mapOf("action" to action.analyticsValue),
         )
     }
 
