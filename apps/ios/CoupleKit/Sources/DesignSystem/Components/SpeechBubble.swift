@@ -17,6 +17,13 @@ public struct SpeechBubble: View {
   }
 
   public var body: some View {
+    let ctaShape = WobblyRoundedRectangle(
+      cornerRadius: 13,
+      amplitude: 0.65,
+      wavelength: 5.5,
+      seed: 2.7
+    )
+
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: Tokens.spacingSm) {
         Text(message)
@@ -33,12 +40,14 @@ public struct SpeechBubble: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, Tokens.spacingCompact)
             .padding(.vertical, Tokens.spacingXs)
-            .background(Tokens.colorBgInverse)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
+            .frame(minWidth: 45, minHeight: 26)
+            .background(ctaShape.fill(Tokens.colorBgInverse))
+            .overlay(ctaShape.stroke(Tokens.colorGray900, lineWidth: 1))
         }
         .buttonStyle(.plain)
       }
       .padding(Tokens.spacingXs)
+      .frame(minHeight: 34)
       .background(Tokens.colorBgSurface)
       .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
 
@@ -53,6 +62,6 @@ public struct SpeechBubble: View {
       .padding(.leading, Tokens.spacingMl)
       .padding(.top, Tokens.spacingXs)
     }
-    .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
+    .shadow(color: Tokens.colorShadowBubble, radius: 3, x: 0, y: 4)
   }
 }

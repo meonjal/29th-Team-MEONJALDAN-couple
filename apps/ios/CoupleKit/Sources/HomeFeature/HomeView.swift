@@ -112,7 +112,7 @@ public struct HomeView: View {
 
       Spacer()
 
-      VStack(spacing: Tokens.spacingXs) {
+      VStack(spacing: -12) {
         ZStack {
           if let highlight = summary.latestHighlight {
             SpeechBubble(
@@ -132,6 +132,7 @@ public struct HomeView: View {
               .accessibilityHidden(true)
           }
         }
+        .zIndex(1)
 
         CharacterAvatarView(
           assetKey: summary.myCharacterAssetKey,

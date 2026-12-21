@@ -41,7 +41,12 @@ public struct CharacterAvatarView: View {
   private var partnerCardAvatar: some View {
     let cardWidth: CGFloat = 67
     let cardHeight: CGFloat = 102
-    let shape = RoundedRectangle(cornerRadius: Tokens.radiusXl)
+    let shape = WobblyRoundedRectangle(
+      cornerRadius: Tokens.radiusXl,
+      amplitude: 1.0,
+      wavelength: 6.5,
+      seed: 1.3
+    )
 
     return ZStack(alignment: .center) {
       shape.fill(Tokens.colorBgPage)
@@ -65,7 +70,7 @@ public struct CharacterAvatarView: View {
     .frame(width: cardWidth, height: cardHeight)
     .clipShape(shape)
     .overlay(
-      shape.stroke(Tokens.colorGray900, lineWidth: 2)
+      shape.stroke(Tokens.colorGray900, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     )
   }
 
