@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 스플래시 테마는 첫 화면이 그려질 때까지만 쓴다. 로고 배경이 남지 않게 일반 테마로 바꾼다.
+        setTheme(R.style.Theme_Couple)
         super.onCreate(savedInstanceState)
         // 앱은 밝은 화면만 있으므로 다크 모드에서도 시스템 바를 투명하게, 아이콘은 어둡게 둔다.
         val systemBarStyle = SystemBarStyle.light(scrim = Color.TRANSPARENT, darkScrim = Color.TRANSPARENT)
