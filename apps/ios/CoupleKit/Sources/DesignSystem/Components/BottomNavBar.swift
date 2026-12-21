@@ -68,6 +68,7 @@ public struct BottomNavBar: View {
             .padding(.vertical, Tokens.spacingSm)
             .background(isSelected ? Tokens.colorBgSurface : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
           }
           .buttonStyle(.plain)
           .accessibilityLabel(tab.title)

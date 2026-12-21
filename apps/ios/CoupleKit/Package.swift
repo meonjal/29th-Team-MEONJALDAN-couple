@@ -22,6 +22,7 @@ let package = Package(
         .product(name: "APIClient", package: "APIClient"),
       ]
     ),
+    .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
     .testTarget(name: "HomeFeatureTests", dependencies: ["HomeFeature"]),
   ]
 )
