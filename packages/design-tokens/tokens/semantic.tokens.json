@@ -3,11 +3,13 @@
     "$type": "color",
     "bg": {
       "page": { "$value": "{color.neutral.100}" },
+      "subtle": { "$value": "{color.neutral.25}" },
       "surface": { "$value": "{color.neutral.0}" },
       "muted": { "$value": "{color.neutral.200}" },
       "inverse": { "$value": "{color.neutral.900}" },
       "disabled": { "$value": "{color.neutral.300}" },
-      "nav-fade": { "$value": "{color.neutral.50}" }
+      "nav-fade": { "$value": "{color.neutral.50}" },
+      "dim": { "$value": "{color.black.alpha20}" }
     },
     "background": {
       "default": { "$value": "{color.neutral.0}" },
@@ -30,7 +32,8 @@
       "unread": { "$value": "{color.red.500}" }
     },
     "shadow": {
-      "bubble": { "$value": "{color.black.alpha10}" }
+      "bubble": { "$value": "{color.black.alpha10}" },
+      "fab": { "$value": "{color.sky.alpha25}" }
     },
     "brand": {
       "default": { "$value": "{color.pink.500}" },
