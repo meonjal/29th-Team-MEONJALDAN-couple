@@ -21,6 +21,30 @@ public enum CoupleRemoteAssets {
   }
 
   public static func url(for assetKey: String, baseURL: String = Self.baseURL) -> URL? {
+    resolve(assetKey: assetKey, baseURL: baseURL) { key in
+      switch key {
+      case "character_me": "characters/bunny/avatar.png"
+      case "character_partner": "characters/cat/avatar.png"
+      default: key.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+      }
+    }
+  }
+
+  public static func modelUrl(for assetKey: String, baseURL: String = Self.baseURL) -> URL? {
+    resolve(assetKey: assetKey, baseURL: baseURL) { key in
+      switch key {
+      case "character_me": "characters/bunny/model-v1.bin"
+      case "character_partner": "characters/cat/model-v1.bin"
+      default: key.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+      }
+    }
+  }
+
+  private static func resolve(
+    assetKey: String,
+    baseURL: String,
+    mapRelativePath: (String) -> String
+  ) -> URL? {
     let trimmed = assetKey.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
 
@@ -39,12 +63,7 @@ public enum CoupleRemoteAssets {
       return absolute
     }
 
-    let relativePath: String =
-      switch trimmed {
-      case "character_me": "characters/bunny/avatar.png"
-      case "character_partner": "characters/cat/avatar.png"
-      default: trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-      }
+    let relativePath = mapRelativePath(trimmed)
     guard !relativePath.isEmpty else { return nil }
     return URL(string: "\(normalizedBase)/\(relativePath)")
   }

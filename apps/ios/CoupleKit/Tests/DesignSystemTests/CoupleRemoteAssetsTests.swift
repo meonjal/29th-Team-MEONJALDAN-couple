@@ -12,6 +12,14 @@ struct CoupleRemoteAssetsTests {
       CoupleRemoteAssets.url(for: "character_partner")?.absoluteString
         == "https://kongdak-cdn.meonjal.app/characters/cat/avatar.png"
     )
+    #expect(
+      CoupleRemoteAssets.modelUrl(for: "character_me")?.absoluteString
+        == "https://kongdak-cdn.meonjal.app/characters/bunny/model-v1.bin"
+    )
+    #expect(
+      CoupleRemoteAssets.modelUrl(for: "character_partner")?.absoluteString
+        == "https://kongdak-cdn.meonjal.app/characters/cat/model-v1.bin"
+    )
   }
 
   @Test func 상대_경로와_커스텀_베이스_URL의_슬래시를_정규화한다() {

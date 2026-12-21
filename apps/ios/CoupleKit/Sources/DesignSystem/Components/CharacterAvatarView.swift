@@ -7,6 +7,7 @@ public struct CharacterAvatarView: View {
   private let assetKey: String
   private let size: CGFloat
   private let isPrimary: Bool
+  @State private var is3DReady = false
 
   public init(assetKey: String, size: CGFloat, isPrimary: Bool = true) {
     self.assetKey = assetKey
@@ -24,13 +25,26 @@ public struct CharacterAvatarView: View {
 
   @ViewBuilder
   private var primaryAvatar: some View {
-    CoupleRemoteImage(assetKey: assetKey) { image in
-      image
-        .resizable()
-        .scaledToFit()
-        .frame(width: size, height: size)
-    } placeholder: {
-      placeholder(width: size, height: size)
+    ZStack {
+      CoupleRemoteImage(assetKey: assetKey) { image in
+        image
+          .resizable()
+          .scaledToFit()
+          .frame(width: size, height: size)
+      } placeholder: {
+        placeholder(width: size, height: size)
+      }
+      .opacity(is3DReady ? 0 : 1)
+
+      CoupleCharacter3DView(assetKey: assetKey) {
+        is3DReady = true
+      }
+      .frame(width: size, height: size)
+      .opacity(is3DReady ? 1 : 0)
+    }
+    .animation(.easeOut(duration: 0.25), value: is3DReady)
+    .onChange(of: assetKey) { _, _ in
+      is3DReady = false
     }
   }
 
