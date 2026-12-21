@@ -15,6 +15,14 @@ class CoupleRemoteAssetsTest {
             "https://kongdak-cdn.meonjal.app/characters/cat/avatar.png",
             CoupleRemoteAssets.resolveUrl("character_partner"),
         )
+        assertEquals(
+            "https://kongdak-cdn.meonjal.app/characters/bunny/model-v1.bin",
+            CoupleRemoteAssets.resolveModelUrl("character_me"),
+        )
+        assertEquals(
+            "https://kongdak-cdn.meonjal.app/characters/cat/model-v1.bin",
+            CoupleRemoteAssets.resolveModelUrl("character_partner"),
+        )
     }
 
     @Test

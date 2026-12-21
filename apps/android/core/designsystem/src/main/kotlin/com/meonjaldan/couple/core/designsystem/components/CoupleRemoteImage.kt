@@ -9,15 +9,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.security.MessageDigest
 
 /**
  * 명세: packages/design-tokens/components/CoupleRemoteImage.md
@@ -29,6 +22,31 @@ object CoupleRemoteAssets {
     fun resolveUrl(
         assetKey: String,
         baseUrl: String = DEFAULT_BASE_URL,
+    ): String? =
+        resolve(assetKey = assetKey, baseUrl = baseUrl) { key ->
+            when (key) {
+                "character_me" -> "characters/bunny/avatar.png"
+                "character_partner" -> "characters/cat/avatar.png"
+                else -> key.trim('/')
+            }
+        }
+
+    fun resolveModelUrl(
+        assetKey: String,
+        baseUrl: String = DEFAULT_BASE_URL,
+    ): String? =
+        resolve(assetKey = assetKey, baseUrl = baseUrl) { key ->
+            when (key) {
+                "character_me" -> "characters/bunny/model-v1.bin"
+                "character_partner" -> "characters/cat/model-v1.bin"
+                else -> key.trim('/')
+            }
+        }
+
+    private fun resolve(
+        assetKey: String,
+        baseUrl: String,
+        mapRelativePath: (String) -> String,
     ): String? {
         val trimmed = assetKey.trim()
         if (trimmed.isEmpty()) return null
@@ -43,12 +61,7 @@ object CoupleRemoteAssets {
             return trimmed
         }
 
-        val relativePath =
-            when (trimmed) {
-                "character_me" -> "characters/bunny/avatar.png"
-                "character_partner" -> "characters/cat/avatar.png"
-                else -> trimmed.trim('/')
-            }
+        val relativePath = mapRelativePath(trimmed)
         if (relativePath.isEmpty()) return null
         return "$normalizedBase/$relativePath"
     }
@@ -56,8 +69,7 @@ object CoupleRemoteAssets {
 
 private object CoupleRemoteImageCache {
     private const val MAX_MEMORY_CACHE_KB = 24 * 1024
-    private const val MAX_DISK_CACHE_BYTES = 50L * 1024L * 1024L
-    private const val MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+    private val files = CoupleRemoteFileCache("couple_cdn_cache")
 
     private val memory =
         object : LruCache<String, ImageBitmap>(MAX_MEMORY_CACHE_KB) {
@@ -72,118 +84,11 @@ private object CoupleRemoteImageCache {
     suspend fun load(
         context: Context,
         url: String,
-    ): ImageBitmap? {
-        memory.get(url)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            val cacheDir = File(context.cacheDir, "couple_cdn_cache").apply { mkdirs() }
-            val cacheFile = File(cacheDir, sha256(url))
-
-            decodeFromDisk(cacheFile)?.let { hit ->
-                memory.put(url, hit)
-                return@withContext hit
-            }
-
-            val downloaded = fetchBytes(url) ?: return@withContext null
-            val decoded =
-                BitmapFactory.decodeByteArray(downloaded, 0, downloaded.size)?.asImageBitmap()
-                    ?: return@withContext null
-            writeDiskCacheAtomically(cacheDir, cacheFile, downloaded)
-            pruneDiskCacheIfNeeded(cacheDir)
-            memory.put(url, decoded)
-            decoded
-        }
-    }
-
-    private fun decodeFromDisk(cacheFile: File): ImageBitmap? {
-        if (!cacheFile.exists() || cacheFile.length() <= 0L) return null
-        val bytes = runCatching { cacheFile.readBytes() }.getOrNull()
-        val decoded = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
-        if (decoded == null) {
-            runCatching { cacheFile.delete() }
-        } else {
-            runCatching { cacheFile.setLastModified(System.currentTimeMillis()) }
-        }
-        return decoded
-    }
-
-    private fun writeDiskCacheAtomically(
-        cacheDir: File,
-        cacheFile: File,
-        bytes: ByteArray,
-    ) {
-        var tmp: File? = null
-        runCatching {
-            tmp = File.createTempFile("${cacheFile.name}_", ".tmp", cacheDir)
-            tmp!!.writeBytes(bytes)
-            if (!tmp!!.renameTo(cacheFile)) {
-                tmp!!.delete()
-            }
-        }.onFailure {
-            tmp?.delete()
-        }
-    }
-
-    private fun pruneDiskCacheIfNeeded(cacheDir: File) {
-        runCatching {
-            val files = cacheDir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
-            var totalBytes = files.sumOf { it.length() }
-            if (totalBytes <= MAX_DISK_CACHE_BYTES) return
-            for (file in files.sortedBy { it.lastModified() }) {
-                if (totalBytes <= MAX_DISK_CACHE_BYTES) break
-                val size = file.length()
-                if (file.delete()) {
-                    totalBytes -= size
-                }
-            }
-        }
-    }
-
-    private fun fetchBytes(url: String): ByteArray? =
-        try {
-            val conn =
-                (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 10_000
-                    instanceFollowRedirects = false
-                    requestMethod = "GET"
-                }
-            try {
-                if (conn.responseCode !in 200..299) {
-                    null
-                } else {
-                    val contentLength = conn.contentLengthLong
-                    if (contentLength > MAX_RESPONSE_BYTES) {
-                        null
-                    } else {
-                        conn.inputStream.use { input ->
-                            val out = ByteArrayOutputStream()
-                            val buffer = ByteArray(8 * 1024)
-                            var total = 0
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                total += read
-                                if (total > MAX_RESPONSE_BYTES) return null
-                                out.write(buffer, 0, read)
-                            }
-                            out.toByteArray()
-                        }
-                    }
-                }
-            } finally {
-                conn.disconnect()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-
-    private fun sha256(input: String): String =
-        MessageDigest
-            .getInstance("SHA-256")
-            .digest(input.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+    ): ImageBitmap? =
+        memory.get(url)
+            ?: files
+                .load(context, url) { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+                ?.also { memory.put(url, it) }
 }
 
 /**

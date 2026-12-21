@@ -1,17 +1,24 @@
 package com.meonjaldan.couple.core.designsystem.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -77,36 +84,56 @@ fun CharacterAvatar(
         return
     }
 
-    CoupleRemoteImage(
-        assetKey = assetKey,
-        placeholder = {
-            Box(
-                modifier =
-                    modifier
-                        .size(size)
-                        .shadow(
-                            elevation = 6.dp,
-                            shape = CircleShape,
-                            ambientColor = Tokens.colorShadowBubble,
-                            spotColor = Tokens.colorShadowBubble,
-                        ).background(
-                            color = Tokens.colorBgSurface,
-                            shape = CircleShape,
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                FallbackFaceIcon(
-                    color = Tokens.colorTextBubble,
-                    size = size * 0.44f,
+    var is3DReady by remember(assetKey) { mutableStateOf(false) }
+    val alpha3D by animateFloatAsState(
+        targetValue = if (is3DReady) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "character3dCrossfade",
+    )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(modifier = Modifier.fillMaxSize().alpha(1f - alpha3D)) {
+            CoupleRemoteImage(
+                assetKey = assetKey,
+                placeholder = {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .shadow(
+                                    elevation = 6.dp,
+                                    shape = CircleShape,
+                                    ambientColor = Tokens.colorShadowBubble,
+                                    spotColor = Tokens.colorShadowBubble,
+                                ).background(
+                                    color = Tokens.colorBgSurface,
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FallbackFaceIcon(
+                            color = Tokens.colorTextBubble,
+                            size = size * 0.44f,
+                        )
+                    }
+                },
+            ) { remoteBitmap ->
+                Image(
+                    bitmap = remoteBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-        },
-    ) { remoteBitmap ->
-        Image(
-            bitmap = remoteBitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = modifier.size(size),
+        }
+
+        CoupleCharacter3DView(
+            assetKey = assetKey,
+            modifier = Modifier.fillMaxSize().alpha(alpha3D),
+            onReady = { is3DReady = true },
         )
     }
 }
