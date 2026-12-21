@@ -1,33 +1,15 @@
 # SpeechBubble
 
-| 플랫폼  | 구현                                                                                                                                                                                                  |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS     | `SpeechBubble(message:ctaLabel:onCtaTap:)` — [SpeechBubble.swift](../../../apps/ios/CoupleKit/Sources/DesignSystem/Components/SpeechBubble.swift)                                                     |
-| Android | `SpeechBubble(message, ctaLabel, onCtaTap, modifier)` — [SpeechBubble.kt](../../../apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/components/SpeechBubble.kt) |
+상대방의 최신 소식(새 일기 / 받은 마음)을 캐릭터 위에 표시하는 생각 말풍선 + 바로가기 CTA 컴포넌트.
 
-## 속성
+## 인터페이스
 
-| 속성     | 타입         | 기본값 | 설명                                               |
-| -------- | ------------ | ------ | -------------------------------------------------- |
-| message  | `String`     | —      | 상대의 최신 소식 안내 문구                         |
-| ctaLabel | `String`     | —      | 바로가기 버튼 라벨 (예: `"읽기"`, `"나도 보내기"`) |
-| onCtaTap | `() -> Void` | —      | 바로가기 버튼 클릭 콜백 (진입 시 읽음 처리)        |
+- **iOS**: `SpeechBubble(message: String, ctaLabel: String, onCtaTap: @escaping () -> Void)`
+- **Android**: `SpeechBubble(message: String, ctaLabel: String, onCtaTap: () -> Unit, modifier: Modifier = Modifier)`
 
-## 레이아웃
+## 디자인 토큰 및 레이아웃 (Figma `403:1442` / `403:1443`)
 
-- 둥근 사각형 말풍선 본체 + 하단 중앙 생각 말풍선 꼬리(원 2개: `8×8`, `5×5`)
-- 본체 내부: `Gaegu Bold` 메시지 텍스트와 우측 CTA 캡슐 버튼
-- CTA 버튼은 고정폭 대신 `paddingHorizontal: spacing.compact`, `paddingVertical: spacing.xs` 기반 intrinsic width를 사용해 다이나믹 타입에서도 줄바꿈·잘림을 방지한다.
-
-## 토큰
-
-| 부분            | 토큰 / 스타일                                                         |
-| --------------- | --------------------------------------------------------------------- |
-| 말풍선 배경     | `color.bg.surface`, 모서리 `radius.xl`                                |
-| 말풍선 꼬리     | 생각 말풍선 원 2개 (`8×8`, `5×5`), `color.bg.surface`                 |
-| 말풍선 그림자   | `color.shadow.bubble` (offset y: 4, blur: 6)                          |
-| 메시지 텍스트   | `Gaegu Bold`, `color.text.bubble`, `font-size.subhead`                |
-| CTA 배경/테두리 | `color.bg.inverse`, `1px color.gray.900` 테두리, 모서리 `radius.full` |
-| CTA 텍스트      | `color.text.inverse`, `font-size.caption`, Medium                     |
-| CTA 여백        | 가로 `spacing.compact`, 세로 `spacing.xs`                             |
-| 내부 패딩       | 가로 `spacing.md`, 세로 `spacing.compact`                             |
+- **본체 (body)**: `colorBgSurface`, `radiusFull` 알약형, 사방 패딩 `spacingXs` (4), 본문-CTA 간격 `spacingSm` (8), 그림자 `colorShadowBubble` (`0 4 6`)
+- **본문**: `Gaegu Bold` `fontSizeBody` (16), `colorTextBubble`, 왼쪽 추가 패딩 `spacingSm` (8)
+- **CTA 버튼**: `colorBgInverse`, `radiusFull`, 패딩 `spacingCompact` (12) × `spacingXs` (4), `MemomentKkukkukk` `fontSizeLabel` (13), `colorTextInverse`, intrinsic width (줄바꿈 금지)
+- **꼬리 (tail)**: 본체 좌측 기준 `spacingMl` (20) 오프셋, 상단 간격 `spacingXs` (4), `colorBgSurface` 원 2개(`8×8`, `5×5`)를 `spacingXs` (4) 간격으로 하단 정렬 배치

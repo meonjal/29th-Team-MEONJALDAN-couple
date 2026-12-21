@@ -17,16 +17,17 @@ public struct SpeechBubble: View {
   }
 
   public var body: some View {
-    VStack(spacing: Tokens.spacingXs) {
-      HStack(spacing: Tokens.spacingCompact) {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: Tokens.spacingSm) {
         Text(message)
-          .font(CoupleFont.font(.gaeguBold, size: Tokens.fontSizeSubhead))
+          .font(CoupleFont.font(.gaeguBold, size: Tokens.fontSizeBody))
           .foregroundStyle(Tokens.colorTextBubble)
-          .multilineTextAlignment(.leading)
+          .lineLimit(1)
+          .padding(.leading, Tokens.spacingSm)
 
         Button(action: onCtaTap) {
           Text(ctaLabel)
-            .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeCaption))
+            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeLabel))
             .foregroundStyle(Tokens.colorTextInverse)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -34,19 +35,14 @@ public struct SpeechBubble: View {
             .padding(.vertical, Tokens.spacingXs)
             .background(Tokens.colorBgInverse)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
-            .overlay(
-              RoundedRectangle(cornerRadius: Tokens.radiusFull)
-                .stroke(Tokens.colorGray900, lineWidth: 1)
-            )
         }
         .buttonStyle(.plain)
       }
-      .padding(.horizontal, Tokens.spacingMd)
-      .padding(.vertical, Tokens.spacingCompact)
+      .padding(Tokens.spacingXs)
       .background(Tokens.colorBgSurface)
-      .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusXl))
+      .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusFull))
 
-      VStack(spacing: Tokens.spacingXs) {
+      HStack(alignment: .bottom, spacing: Tokens.spacingXs) {
         Circle()
           .fill(Tokens.colorBgSurface)
           .frame(width: 8, height: 8)
@@ -54,6 +50,8 @@ public struct SpeechBubble: View {
           .fill(Tokens.colorBgSurface)
           .frame(width: 5, height: 5)
       }
+      .padding(.leading, Tokens.spacingMl)
+      .padding(.top, Tokens.spacingXs)
     }
     .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
   }

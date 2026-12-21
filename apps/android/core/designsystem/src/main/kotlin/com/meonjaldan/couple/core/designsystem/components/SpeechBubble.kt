@@ -1,7 +1,6 @@
 package com.meonjaldan.couple.core.designsystem.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,43 +31,42 @@ fun SpeechBubble(
     modifier: Modifier = Modifier,
 ) {
     val messageFont = rememberCoupleFontFamily(CoupleFontFamily.GaeguBold)
-    val ctaFont = rememberCoupleFontFamily(CoupleFontFamily.PretendardMedium)
-    val ctaShape = RoundedCornerShape(Tokens.radiusFull)
+    val ctaFont = rememberCoupleFontFamily(CoupleFontFamily.MemomentKkukkukk)
+    val pillShape = RoundedCornerShape(Tokens.radiusFull)
 
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
+        horizontalAlignment = Alignment.Start,
     ) {
         Row(
             modifier =
                 Modifier
                     .shadow(
                         elevation = 6.dp,
-                        shape = RoundedCornerShape(Tokens.radiusXl),
+                        shape = pillShape,
                         ambientColor = Tokens.colorShadowBubble,
                         spotColor = Tokens.colorShadowBubble,
-                    ).clip(RoundedCornerShape(Tokens.radiusXl))
+                    ).clip(pillShape)
                     .background(Tokens.colorBgSurface)
-                    .padding(horizontal = Tokens.spacingMd, vertical = Tokens.spacingCompact),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.spacingCompact),
+                    .padding(Tokens.spacingXs),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.spacingSm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = message,
                 fontFamily = messageFont,
                 fontWeight = CoupleFontFamily.GaeguBold.defaultWeight,
-                fontSize = Tokens.fontSizeSubhead,
+                fontSize = Tokens.fontSizeBody,
                 color = Tokens.colorTextBubble,
-                modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                modifier = Modifier.padding(start = Tokens.spacingSm).weight(1f, fill = false),
             )
 
             Box(
                 modifier =
                     Modifier
-                        .clip(ctaShape)
+                        .clip(pillShape)
                         .background(Tokens.colorBgInverse)
-                        .border(width = 1.dp, color = Tokens.colorGray900, shape = ctaShape)
                         .clickable(role = Role.Button, onClick = onCtaTap)
                         .padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs),
                 contentAlignment = Alignment.Center,
@@ -76,8 +74,8 @@ fun SpeechBubble(
                 Text(
                     text = ctaLabel,
                     fontFamily = ctaFont,
-                    fontWeight = CoupleFontFamily.PretendardMedium.defaultWeight,
-                    fontSize = Tokens.fontSizeCaption,
+                    fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
+                    fontSize = Tokens.fontSizeLabel,
                     color = Tokens.colorTextInverse,
                     maxLines = 1,
                     softWrap = false,
@@ -85,9 +83,10 @@ fun SpeechBubble(
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
+        Row(
+            modifier = Modifier.padding(start = Tokens.spacingMl, top = Tokens.spacingXs),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
         ) {
             Box(
                 modifier =
