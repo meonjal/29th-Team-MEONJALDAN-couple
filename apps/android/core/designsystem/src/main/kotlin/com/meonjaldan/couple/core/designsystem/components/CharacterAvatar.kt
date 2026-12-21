@@ -18,15 +18,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.meonjaldan.couple.core.designsystem.R
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
 
 /**
- * 캐릭터 에셋 키(`character_me`, `character_partner`)에 해당하는 번들 drawable 리소스를 표시한다.
- * 상대 프로필(`isPrimary == false`)은 `67×102` 둥근 카드(`radius 20`, `2px gray/900` 테두리, `bg/page` 배경)에
+ * 캐릭터 에셋 키(`character_me`, `character_partner`)에 해당하는 이미지를 R2 CDN(캐시 포함)에서 표시한다.
+ * 상대 프로필(`isPrimary == false`)은 `67×102` 둥근 카드(`radius 20`, `2px` 손그림 테두리, `bg/page` 배경)에
  * 얼굴 위쪽을 확대 크롭하여 표시한다.
  */
 @Composable
@@ -36,14 +34,7 @@ fun CharacterAvatar(
     modifier: Modifier = Modifier,
     isPrimary: Boolean = true,
 ) {
-    val resId =
-        remember(assetKey) {
-            when (assetKey) {
-                "character_me" -> R.drawable.character_me
-                "character_partner" -> R.drawable.character_partner
-                else -> 0
-            }
-        }
+    val remoteBitmap = rememberRemoteImageBitmap(assetKey)
 
     if (!isPrimary) {
         val cardShape =
@@ -64,9 +55,9 @@ fun CharacterAvatar(
                     .border(width = 2.dp, color = Tokens.colorIconPrimary, shape = cardShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (resId != 0) {
+            if (remoteBitmap != null) {
                 Image(
-                    painter = painterResource(id = resId),
+                    bitmap = remoteBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier =
@@ -85,9 +76,9 @@ fun CharacterAvatar(
         return
     }
 
-    if (resId != 0) {
+    if (remoteBitmap != null) {
         Image(
-            painter = painterResource(id = resId),
+            bitmap = remoteBitmap,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = modifier.size(size),
