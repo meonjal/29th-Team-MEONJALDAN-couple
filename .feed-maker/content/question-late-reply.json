@@ -1,0 +1,47 @@
+{
+  "slides": [
+    {
+      "type": "cover",
+      "eyebrow": "커플 질문",
+      "title": "답장이\n3시간째 없을 때",
+      "sub": "너는 어떤 쪽이야?",
+      "characters": ["phone.png"]
+    },
+    {
+      "type": "answer",
+      "eyebrow": "토끼의 답",
+      "title": "대화창을\n자꾸 열어봐",
+      "character": "rabbit.png"
+    },
+    {
+      "type": "answer",
+      "eyebrow": "고양이의 답",
+      "title": "바쁜가 보다,\n내 할 일 해",
+      "character": "cat.png"
+    },
+    {
+      "type": "choice",
+      "title": "너는 토끼야,\n고양이야?",
+      "options": [
+        {
+          "character": "rabbit.png",
+          "name": "토끼",
+          "text": "궁금해서\n자꾸 열어봐요"
+        },
+        {
+          "character": "cat.png",
+          "name": "고양이",
+          "text": "믿고\n기다려요"
+        }
+      ],
+      "sub": "정답은 없어요"
+    },
+    {
+      "type": "closing",
+      "title": "연인의 답도\n맞혀볼까요?",
+      "sub": "댓글에 연인을 태그해 주세요",
+      "characters": ["letter.png"]
+    }
+  ],
+  "caption": "답장이 3시간째 없을 때, 너는 어떤 쪽이야? 🐰🐱\n\n🐰 대화창을 자꾸 열어봐\n🐱 바쁜가 보다, 내 할 일 해\n\n연인을 태그하고, 서로의 답을 먼저 맞혀 보세요.\n정답은 없어요 💙\n\n#콩닥 #커플질문 #커플 #연애 #커플다이어리"
+}

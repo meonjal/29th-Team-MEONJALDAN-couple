@@ -13,6 +13,8 @@ CLAUDE.md는 이 파일의 심볼릭 링크이고, Gemini CLI는 `.gemini/settin
 | `apps/backend`           | user-api·admin-api (NestJS)                      | `scope:backend`, `type:app` |
 | `packages/design-tokens` | Figma에서 내보낸 디자인 토큰 → Swift·Kotlin 생성 | `type:tokens`               |
 
+인스타그램 피드 설정·문구·이미지는 `.feed-maker`에 둔다. [feed-maker 플러그인](https://github.com/meonjal/meonjaldan-plugins)이 읽으며 앱 빌드와는 무관하다.
+
 결정 배경은 [ADR 0001](docs/adr/0001-repo-structure.md)(레포 구조), [ADR 0002](docs/adr/0002-native-apps.md)(네이티브 앱 전환)에 있다.
 
 ## 반드시 지킬 것

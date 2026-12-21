@@ -1,0 +1,48 @@
+# 콩닥 피드 설정. 경로는 이 폴더 기준이다.
+name: 콩닥
+handle: kongdak.app
+about: 둘만의 하루를 기록하는 커플 다이어리 앱. 커플이 함께 보는 피드다.
+
+colors:
+  background: ['#e3eeff 0%', '#c4dcff 45%', '#b1bff6 100%'] # 왼쪽 위 → 오른쪽 아래
+  text: '#191a1f'
+  subtext: '#3b4460'
+  accent: '#3f5fae'
+  surface: '#ffffff' # 말풍선
+  shadow: '66,86,160' # RGB
+  photo: ['#dbe9ff', '#b9c8fa'] # 사람 사진을 가리는 칸의 배경
+fonts:
+  title: ../packages/design-tokens/assets/fonts/MemomentKkukkukk.ttf
+  body: fonts/Pretendard-Bold.otf
+logo: ../packages/design-tokens/assets/icons/ic_logo.svg
+images: characters
+screens: screens
+faceCenter: # 얼굴 중심의 가로 위치(0~1). 혼자 나올 때 얼굴을 가운데에 맞춘다
+  rabbit.png: 0.59
+  cat.png: 0.511
+line: '#ffffff' # 장을 넘겨도 이어지는 곡선. 안 쓰면 none
+calloutRadius: 34
+
+# 아래는 문구와 그림을 만드는 사람과 AI가 읽는 규칙이다.
+mood:
+  - 외부 레퍼런스보다 이 무드가 먼저다. 레퍼런스에서는 레이아웃만 참고한다.
+  - 포근하고 조용하다. 하늘색에서 연보라로 흐르는 배경에 펠트 인형 같은 캐릭터를 둔다.
+  - 분홍은 하트 소품에만 작게 쓴다.
+  - 한 장에 메시지 하나. 말풍선은 최대 2개.
+voice:
+  - 제목은 두 줄, 한 줄에 9자 안팎. 연인에게 말하듯 짧게 쓴다.
+  - 부제와 캡션은 "~해요"체. "혁신적인", "최고의" 같은 광고 말투는 쓰지 않는다.
+  - 출시 전이라 "지금 다운로드" 대신 "곧 만나요"를 쓴다.
+characters:
+  keep: 졸린 눈, 이마 무늬 두 줄, 토끼의 접힌 귀, 하늘색 물방울 담요, 별 브로치. 웃는 입은 그리지 않는다.
+  change: 포즈와 소품
+  rule: 토끼와 고양이는 커플이다. 되도록 한 그림에 함께 둔다.
+  prompt: pose-prompt.txt
+  files:
+    together.png: 표지
+    phone.png: 앱 사용, 기능 소개
+    diary.png: 일기, 기록
+    letter.png: 질문, 감정 보내기, 마무리
+    rabbit.png: 혼자 답하거나 기다리는 장면
+    cat.png: 혼자 답하거나 기다리는 장면
+privacy: 화면 속 실제 사람 사진은 넣기 전에 지우고 콘텐츠의 photos로 덮는다.

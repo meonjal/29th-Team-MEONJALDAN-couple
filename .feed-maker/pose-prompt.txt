@@ -1,0 +1,6 @@
+Use ONLY your built-in image generation tool (generate_image). Do not use any MCP server, connector, or external service, and do not draw with code. Use BOTH local files as reference images: .feed-maker/characters/rabbit.png and .feed-maker/characters/cat.png. They are the fixed character designs of a couple.
+
+Identity must match the references exactly: needle-felt plush 3D look; half-closed deadpan eyes with a flat upper lid, white sclera and dark pupil; no smile, no mouth; two small curved marks on the forehead; small hair nubs on top of the head. Rabbit: charcoal grey, tall ears with grey inner ear, one ear straight and the ear on the viewer's right folded at the tip, small dark nose. Cat: warm brown-grey, short round ears, two short whisker nubs on each cheek, NO nose, thick rounded tail. Light-blue blanket with blue polka dots, periwinkle felt star brooch. Soft front studio light.
+
+Exactly two characters, full bodies in frame with generous margin on all sides, rabbit on the left, cat on the right, sitting on the ground. No text. Affectionate but calm. Square image. Background: one perfectly flat solid pure green #00FF00, no gradient, no floor, no cast shadow, no green light on the fur.
+
