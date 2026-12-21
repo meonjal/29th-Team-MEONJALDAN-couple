@@ -28,16 +28,10 @@
       },
       "generate-assets": {
         "executor": "nx:run-commands",
-        "cache": true,
+        "cache": false,
         "inputs": [
           "{projectRoot}/assets/**/*",
           "{projectRoot}/generate-assets.mjs"
-        ],
-        "outputs": [
-          "{workspaceRoot}/apps/ios/App/Resources/Assets.xcassets",
-          "{workspaceRoot}/apps/ios/App/Resources/Fonts",
-          "{workspaceRoot}/apps/android/core/designsystem/src/main/res/drawable",
-          "{workspaceRoot}/apps/android/core/designsystem/src/main/res/font"
         ],
         "options": {
           "command": "node generate-assets.mjs",

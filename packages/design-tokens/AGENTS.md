@@ -33,7 +33,7 @@ apps/android/core/designsystem/src/main/res/font/
 
 - 아이콘·폰트 등 작고 고정된 UI 에셋은 `packages/design-tokens/assets/`에만 추가·수정하고 `pnpm assets:generate`를 실행한다. iOS·Android 폴더를 직접 편집하지 않는다.
 - 캐릭터 고해상도 이미지(PNG/WebP)·3D 모델(GLB)·아이템 등 대용량/동적 에셋은 Cloudflare R2 `kongdak-assets` 버킷(`https://kongdak-cdn.meonjal.app`)에 올리고 앱에서 디스크·메모리 캐시와 함께 원격 로드한다.
-- `generate-assets.mjs`는 SVG→Android VectorDrawable 변환(32KB `pathData` 초과 서브픽셀 패스 자동 필터링), 다색/단색 아이콘의 iOS `template-rendering-intent` 자동 판별, 폰트 OpenType `name` 테이블(`nid=1/4/6`) 무결성 검증을 자동으로 수행한다.
+- `generate-assets.mjs`는 SVG→Android VectorDrawable 변환(30,000자 초과 서브픽셀 패스 자동 필터링 — AAPT2 32KB 한도 안전 마진), 다색/단색 아이콘의 iOS `template-rendering-intent` 자동 판별, 폰트 OpenType `name` 테이블(`nid=1/4/6`) 무결성 검증을 자동으로 수행한다.
 
 ## 컴포넌트 명세
 

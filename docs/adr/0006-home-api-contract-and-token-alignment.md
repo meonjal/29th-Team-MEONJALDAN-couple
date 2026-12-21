@@ -23,7 +23,7 @@
 
 - `packages/design-tokens/tokens/`에 Figma `콩닥` 파일의 실제 Variables를 반영하고 기존 `CoupleButton` 호환 토큰을 유지한 채 `pnpm tokens:generate`로 `Tokens.swift`와 `Tokens.kt`를 재생성한다.
 - `TopNavBar`, `BottomNavBar`, `SpeechBubble` 공용 컴포넌트는 구현 전에 `packages/design-tokens/components/*.md` 명세를 먼저 작성해 iOS·Android의 속성·상태·토큰 사용을 맞춘다.
-- 시안의 커스텀 폰트 3종(`MemomentKkukkukk`, `Gaegu Bold`, `Pretendard`)과 캐릭터 PNG 2종(`character_me`, `character_partner`)은 iOS(`apps/ios/App/Resources/`)와 Android(`apps/android/core/designsystem/src/main/res/`) 번들 포함 완료 상태이며, 테스트·알 수 없는 키 환경에 대비한 안전한 시스템 폰트/벡터 플레이스홀더 Fallback도 함께 유지한다.
+- 시안의 커스텀 폰트 3종(`MemomentKkukkukk`, `Gaegu Bold`, `Pretendard`)과 소형 UI 아이콘은 `packages/design-tokens/assets/`(SSOT)에서 `pnpm assets:generate`로 iOS/Android 번들에 동기화하고, 대용량 캐릭터 이미지(`character_me`, `character_partner`)와 3D 모델(GLB)은 Cloudflare R2(`kongdak-assets`, `https://kongdak-cdn.meonjal.app`)에서 디스크·메모리 캐시와 함께 원격 로드하며, 테스트·오프라인 환경에 대비한 안전한 시스템 폰트/벡터 플레이스홀더 Fallback도 함께 유지한다.
 
 ## 고려한 대안
 
@@ -41,5 +41,5 @@
 ## 결과
 
 - **영향 범위**: `packages/design-tokens/tokens/*`, `packages/design-tokens/components/*`, `apps/backend/src/home/*`, `apps/ios/CoupleKit/Sources/HomeFeature/*`, `apps/android/feature/home/*`
-- **후속 작업**: DB 및 인증(`6.1`)이 확정되면 `InMemoryHomeQueryAdapter`만 Drizzle 기반 QueryAdapter로 교체한다. (커스텀 폰트 3종과 캐릭터 PNG 2종은 iOS·Android 번들 포함 완료.)
+- **후속 작업**: DB 및 인증(`6.1`)이 확정되면 `InMemoryHomeQueryAdapter`만 Drizzle 기반 QueryAdapter로 교체한다. (커스텀 폰트·아이콘은 `assets:generate` 번들 동기화, 대용량 캐릭터는 R2 CDN 연동 완료.)
 - **검증 방법**: `pnpm check`, `pnpm native:check`, `pnpm docs:check`, `pnpm api:check` 통과 및 `GET /api/home` 단위·E2E 테스트 통과.

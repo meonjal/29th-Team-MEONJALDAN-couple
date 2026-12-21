@@ -78,14 +78,14 @@ jobs:
       - run: pnpm format:check
       - run: pnpm docs:check
       - run: pnpm native:check
-      - run: node --test infra/worker/index.test.mjs tools/scripts/worker-checks.test.mjs
+      - run: node --test infra/worker/index.test.mjs tools/scripts/worker-checks.test.mjs packages/design-tokens/generate-assets.test.mjs
 
       # 생성물(디자인 토큰, 공용 에셋, OpenAPI, Swift·Kotlin 클라이언트)이 원본과 일치하는지 확인한다.
       - run: pnpm tokens:generate
       - run: pnpm assets:generate
       - run: pnpm api:generate
       - run: pnpm api:check
-      - run: git diff --exit-code -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/ios/App/Resources apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated apps/android/core/designsystem/src/main/res
+      - run: test -z "$(git status --porcelain -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/ios/App/Resources apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated apps/android/core/designsystem/src/main/res)"
 
       - run: bash tools/scripts/test-select-backend-target.sh
       - run: bash tools/scripts/test-deployment.sh
