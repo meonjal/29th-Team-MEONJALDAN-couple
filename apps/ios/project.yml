@@ -35,7 +35,14 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Couple
+        CFBundleDisplayName: 콩닥
+        # 위 settings의 버전을 따른다. 없으면 XcodeGen이 1.0 (1)로 고정한다.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # HTTPS 외 자체 암호화를 쓰지 않는다. 업로드할 때마다 묻는 수출 규정 질문을 생략한다.
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
         UILaunchScreen: {}
         APIBaseURL: $(API_BASE_URL)
         MixpanelToken: $(MIXPANEL_TOKEN)
@@ -53,3 +60,15 @@ targets:
         API_BASE_URL: http://localhost:3000
         MIXPANEL_TOKEN: ''
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # iPhone 전용
+        TARGETED_DEVICE_FAMILY: '1'
+      configs:
+        # TestFlight·App Store용. API 경로에 /api가 들어 있어 주소에는 붙이지 않는다.
+        Release:
+          API_BASE_URL: https://couple-user-api.meonjaldan.workers.dev
+          # 인증서와 프로파일은 빌드하는 맥에 따로 설치한다. 레포에 올리지 않는다.
+          CODE_SIGN_STYLE: Manual
+          DEVELOPMENT_TEAM: DB2QTSWS2C
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Couple App Store
