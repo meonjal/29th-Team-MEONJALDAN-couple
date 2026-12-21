@@ -19,6 +19,7 @@
     "graph": "nx graph",
     "docs:check": "node tools/scripts/check-docs.mjs",
     "prepare": "lefthook install",
+    "tokens:check": "node tools/scripts/check-tokens.mjs",
     "tokens:generate": "nx run design-tokens:generate",
     "assets:generate": "nx run design-tokens:generate-assets",
     "native:check": "node tools/scripts/check-native-boundaries.mjs"

@@ -38,6 +38,7 @@ pnpm install
 | `pnpm api:check`       | 사용자·관리자 API의 요청 및 응답 예시 검사               |
 | `pnpm tokens:generate` | 디자인 토큰 → Swift·Kotlin 재생성                        |
 | `pnpm native:check`    | iOS·Android 모듈 경계 검사                               |
+| `pnpm tokens:check`    | 디자인 토큰 대신 직접 적은 값 검사                       |
 | `pnpm graph`           | 프로젝트 의존 관계 보기                                  |
 
 ## 개발 문서

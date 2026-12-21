@@ -17,6 +17,7 @@ apps/android/core/designsystem/src/main/kotlin/.../generated/Tokens.kt
 - 생성된 Swift·Kotlin 파일은 직접 고치지 않는다. 커밋 hook이 토큰 변경 시 자동으로 다시 만든다.
 - 이름 규칙: `color.background.default` → iOS·Android 모두 `Tokens.colorBackgroundDefault`.
 - 화면에서는 의미 토큰(`color.text.primary`, `color.brand.default`)을 쓰고, 원시 토큰(`color.pink.500`)은 의미 토큰 정의에만 쓴다.
+- 토큰이 없는 종류(아이콘·버튼 크기, 줄 높이 등)는 숫자로 적는다. 간격 토큰을 크기에 쓰지 않는다. `pnpm tokens:check`가 여러 파일에서 반복되는 크기를 토큰 후보로 알려주면 디자이너와 Figma 변수 추가를 상의한다.
 - 현재 `tokens/`의 값은 자리표시자다. 디자이너가 Figma 내보내기 파일로 교체한다.
 - 다크 모드(Figma 모드)는 아직 지원하지 않는다. 필요해지면 모드별 파일과 생성 설정을 추가한다.
 
