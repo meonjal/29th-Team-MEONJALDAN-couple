@@ -1,0 +1,312 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '../..');
+
+const ASSETS_ROOT = path.join(__dirname, 'assets');
+const ICONS_SRC = path.join(ASSETS_ROOT, 'icons');
+const IMAGES_SRC = path.join(ASSETS_ROOT, 'images');
+const FONTS_SRC = path.join(ASSETS_ROOT, 'fonts');
+
+const IOS_XCASSETS = path.join(
+  repoRoot,
+  'apps/ios/App/Resources/Assets.xcassets',
+);
+const IOS_FONTS = path.join(repoRoot, 'apps/ios/App/Resources/Fonts');
+const ANDROID_DRAWABLE = path.join(
+  repoRoot,
+  'apps/android/core/designsystem/src/main/res/drawable',
+);
+const ANDROID_FONT = path.join(
+  repoRoot,
+  'apps/android/core/designsystem/src/main/res/font',
+);
+
+const MAX_ANDROID_PATH_LEN = 30000;
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function listFiles(dir, exts) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => exts.some((ext) => f.toLowerCase().endsWith(ext)))
+    .sort();
+}
+
+function parseAttr(tagStr, attrName) {
+  const re = new RegExp(`\\b${attrName}\\s*=\\s*"([^"]*)"`, 'i');
+  const m = tagStr.match(re);
+  return m ? m[1] : null;
+}
+
+function toAndroidColor(c) {
+  if (!c || c.toLowerCase() === 'none') return null;
+  if (c.toLowerCase() === 'white') return '#FFFFFFFF';
+  if (c.toLowerCase() === 'black') return '#FF000000';
+  if (/^#[0-9a-f]{6}$/i.test(c)) return `#FF${c.slice(1).toUpperCase()}`;
+  if (/^#[0-9a-f]{3}$/i.test(c)) {
+    const r = c[1] + c[1];
+    const g = c[2] + c[2];
+    const b = c[3] + c[3];
+    return `#FF${(r + g + b).toUpperCase()}`;
+  }
+  return c;
+}
+
+function convertSvgToVectorDrawable(svgContent, iconName) {
+  const svgTagMatch = svgContent.match(/<svg\b[^>]*>/i);
+  if (!svgTagMatch) {
+    throw new Error(`[assets] Invalid SVG (missing <svg> tag): ${iconName}`);
+  }
+  const svgTag = svgTagMatch[0];
+  const viewBox = (parseAttr(svgTag, 'viewBox') ?? '0 0 24 24')
+    .trim()
+    .split(/\s+/);
+  const vw = viewBox[2] ?? '24';
+  const vh = viewBox[3] ?? '24';
+  const width = parseAttr(svgTag, 'width') ?? vw;
+  const height = parseAttr(svgTag, 'height') ?? vh;
+
+  const pathMatches = [...svgContent.matchAll(/<path\b[^>]*\/?>/gi)];
+  const distinctColors = new Set();
+  const lines = [
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+    `    android:width="${width}dp"`,
+    `    android:height="${height}dp"`,
+    `    android:viewportWidth="${vw}"`,
+    `    android:viewportHeight="${vh}">`,
+  ];
+
+  for (const match of pathMatches) {
+    const tag = match[0];
+    const d = parseAttr(tag, 'd') ?? '';
+    const fill = toAndroidColor(parseAttr(tag, 'fill'));
+    const stroke = toAndroidColor(parseAttr(tag, 'stroke'));
+    if (fill) distinctColors.add(fill);
+    if (stroke) distinctColors.add(stroke);
+
+    if (d.length > MAX_ANDROID_PATH_LEN) {
+      // Android AAPT2 rejects pathData strings > 32,767 bytes (e.g. sub-pixel texture strokes).
+      continue;
+    }
+
+    const strokeWidth = parseAttr(tag, 'stroke-width');
+    const fillRule = parseAttr(tag, 'fill-rule');
+    const attrs = [];
+    if (fill) attrs.push(`android:fillColor="${fill}"`);
+    if (fillRule && fillRule.toLowerCase() === 'evenodd') {
+      attrs.push('android:fillType="evenOdd"');
+    }
+    if (stroke) {
+      attrs.push(`android:strokeColor="${stroke}"`);
+      attrs.push(`android:strokeWidth="${strokeWidth ?? '1'}"`);
+      attrs.push('android:strokeLineCap="round"');
+      attrs.push('android:strokeLineJoin="round"');
+    }
+    attrs.push(`android:pathData="${d}"`);
+
+    lines.push('    <path');
+    attrs.forEach((attr, idx) => {
+      const suffix = idx === attrs.length - 1 ? ' />' : '';
+      lines.push(`        ${attr}${suffix}`);
+    });
+  }
+
+  lines.push('</vector>');
+  return {
+    xml: `${lines.join('\n')}\n`,
+    isMulticolor: distinctColors.size > 1,
+  };
+}
+
+/**
+ * OpenType/TrueType `name` 테이블을 검사해 iOS UIFont 무음 폴백의 원인이 되는
+ * NameID 1(Family), 4(Full Name), 6(PostScript) 누락을 사전에 차단한다.
+ */
+function validateFontNameTable(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 12) {
+    throw new Error(`[assets] Invalid font file: ${filePath}`);
+  }
+  const numTables = buf.readUInt16BE(4);
+  let nameOffset = -1;
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16;
+    const tag = buf.toString('ascii', rec, rec + 4);
+    if (tag === 'name') {
+      nameOffset = buf.readUInt32BE(rec + 8);
+      break;
+    }
+  }
+  if (nameOffset < 0) {
+    throw new Error(`[assets] Missing OpenType name table: ${filePath}`);
+  }
+  const count = buf.readUInt16BE(nameOffset + 2);
+  const foundNameIds = new Set();
+  for (let i = 0; i < count; i++) {
+    const rec = nameOffset + 6 + i * 12;
+    const nameId = buf.readUInt16BE(rec + 6);
+    foundNameIds.add(nameId);
+  }
+  const required = [
+    [1, 'Family Name (nid=1)'],
+    [4, 'Full Name (nid=4)'],
+    [6, 'PostScript Name (nid=6)'],
+  ];
+  const missing = required
+    .filter(([id]) => !foundNameIds.has(id))
+    .map(([, label]) => label);
+  if (missing.length > 0) {
+    throw new Error(
+      `[assets] Font ${path.basename(filePath)} is missing OpenType name entries: ${missing.join(', ')}`,
+    );
+  }
+}
+
+function toAndroidFontName(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  const base = path.basename(filename, path.extname(filename));
+  const snake = base
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[-\s]+/g, '_')
+    .toLowerCase()
+    .replace(/semi_bold/g, 'semibold');
+  return `${snake}${ext}`;
+}
+
+function writeJson(filePath, obj) {
+  fs.writeFileSync(filePath, `${JSON.stringify(obj, null, 2)}\n`, 'utf8');
+}
+
+function syncIcons() {
+  ensureDir(IOS_XCASSETS);
+  ensureDir(ANDROID_DRAWABLE);
+  const svgFiles = listFiles(ICONS_SRC, ['.svg']);
+  const activeNames = new Set();
+
+  for (const file of svgFiles) {
+    const name = path.basename(file, '.svg');
+    activeNames.add(name);
+    const srcPath = path.join(ICONS_SRC, file);
+    const svgContent = fs.readFileSync(srcPath, 'utf8');
+    const { xml, isMulticolor } = convertSvgToVectorDrawable(svgContent, name);
+
+    // iOS .imageset
+    const imagesetDir = path.join(IOS_XCASSETS, `${name}.imageset`);
+    ensureDir(imagesetDir);
+    fs.copyFileSync(srcPath, path.join(imagesetDir, file));
+    writeJson(path.join(imagesetDir, 'Contents.json'), {
+      images: [{ filename: file, idiom: 'universal' }],
+      info: { author: 'xcode', version: 1 },
+      properties: {
+        'preserves-vector-representation': true,
+        'template-rendering-intent': isMulticolor ? 'original' : 'template',
+      },
+    });
+
+    // Android VectorDrawable XML
+    fs.writeFileSync(path.join(ANDROID_DRAWABLE, `${name}.xml`), xml, 'utf8');
+  }
+
+  return activeNames;
+}
+
+function syncImages() {
+  ensureDir(IOS_XCASSETS);
+  ensureDir(ANDROID_DRAWABLE);
+  const pngFiles = listFiles(IMAGES_SRC, ['.png']);
+  const activeNames = new Set();
+
+  for (const file of pngFiles) {
+    const name = path.basename(file, '.png');
+    activeNames.add(name);
+    const srcPath = path.join(IMAGES_SRC, file);
+
+    // iOS .imageset
+    const imagesetDir = path.join(IOS_XCASSETS, `${name}.imageset`);
+    ensureDir(imagesetDir);
+    fs.copyFileSync(srcPath, path.join(imagesetDir, file));
+    writeJson(path.join(imagesetDir, 'Contents.json'), {
+      images: [{ filename: file, idiom: 'universal' }],
+      info: { author: 'xcode', version: 1 },
+    });
+
+    // Android drawable PNG
+    fs.copyFileSync(srcPath, path.join(ANDROID_DRAWABLE, file));
+  }
+
+  return activeNames;
+}
+
+function syncFonts() {
+  ensureDir(IOS_FONTS);
+  ensureDir(ANDROID_FONT);
+  const fontFiles = listFiles(FONTS_SRC, ['.ttf', '.otf']);
+  const activeIos = new Set();
+  const activeAndroid = new Set();
+
+  for (const file of fontFiles) {
+    const srcPath = path.join(FONTS_SRC, file);
+    validateFontNameTable(srcPath);
+
+    activeIos.add(file);
+    fs.copyFileSync(srcPath, path.join(IOS_FONTS, file));
+
+    const androidFile = toAndroidFontName(file);
+    activeAndroid.add(androidFile);
+    fs.copyFileSync(srcPath, path.join(ANDROID_FONT, androidFile));
+  }
+
+  for (const existing of listFiles(IOS_FONTS, ['.ttf', '.otf'])) {
+    if (!activeIos.has(existing)) {
+      fs.rmSync(path.join(IOS_FONTS, existing));
+    }
+  }
+  for (const existing of listFiles(ANDROID_FONT, ['.ttf', '.otf'])) {
+    if (!activeAndroid.has(existing)) {
+      fs.rmSync(path.join(ANDROID_FONT, existing));
+    }
+  }
+
+  return fontFiles.length;
+}
+
+function cleanupStaleDrawables(activeIcons, activeImages) {
+  for (const entry of fs.readdirSync(IOS_XCASSETS)) {
+    if (!entry.endsWith('.imageset')) continue;
+    const name = entry.slice(0, -'.imageset'.length);
+    if (!activeIcons.has(name) && !activeImages.has(name)) {
+      fs.rmSync(path.join(IOS_XCASSETS, entry), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+  for (const entry of fs.readdirSync(ANDROID_DRAWABLE)) {
+    if (entry.endsWith('.xml')) {
+      const name = entry.slice(0, -'.xml'.length);
+      if (!activeIcons.has(name)) {
+        fs.rmSync(path.join(ANDROID_DRAWABLE, entry));
+      }
+    } else if (entry.endsWith('.png')) {
+      const name = entry.slice(0, -'.png'.length);
+      if (!activeImages.has(name)) {
+        fs.rmSync(path.join(ANDROID_DRAWABLE, entry));
+      }
+    }
+  }
+}
+
+const activeIcons = syncIcons();
+const activeImages = syncImages();
+const fontCount = syncFonts();
+cleanupStaleDrawables(activeIcons, activeImages);
+
+console.log(
+  `✓ 공용 에셋 동기화 완료 (아이콘 ${activeIcons.size}개, 이미지 ${activeImages.size}개, 폰트 ${fontCount}개)`,
+);

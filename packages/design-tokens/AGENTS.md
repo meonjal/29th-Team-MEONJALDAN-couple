@@ -20,6 +20,20 @@ apps/android/core/designsystem/src/main/kotlin/.../generated/Tokens.kt
 - 현재 `tokens/`의 값은 자리표시자다. 디자이너가 Figma 내보내기 파일로 교체한다.
 - 다크 모드(Figma 모드)는 아직 지원하지 않는다. 필요해지면 모드별 파일과 생성 설정을 추가한다.
 
+## 공용 에셋 (`assets/`)
+
+```
+packages/design-tokens/assets/   ← 원본 (SSOT: icons/*.svg, images/*.png, fonts/*.{ttf,otf})
+  → pnpm assets:generate (generate-assets.mjs)
+apps/ios/App/Resources/Assets.xcassets/*.imageset/
+apps/ios/App/Resources/Fonts/
+apps/android/core/designsystem/src/main/res/drawable/
+apps/android/core/designsystem/src/main/res/font/
+```
+
+- 아이콘·이미지·폰트는 반드시 `packages/design-tokens/assets/`에만 추가·수정하고 `pnpm assets:generate`를 실행한다. iOS·Android 폴더를 직접 편집하지 않는다.
+- `generate-assets.mjs`는 SVG→Android VectorDrawable 변환(32KB `pathData` 초과 서브픽셀 패스 자동 필터링), 다색/단색 아이콘의 iOS `template-rendering-intent` 자동 판별, 폰트 OpenType `name` 테이블(`nid=1/4/6`) 무결성 검증을 자동으로 수행한다.
+
 ## 컴포넌트 명세
 
 `components/<Name>.md`에 속성·상태·토큰 사용을 적고, iOS(`DesignSystem/Components`)와 Android(`core/designsystem/components`)가 같은 이름과 속성으로 구현한다.
