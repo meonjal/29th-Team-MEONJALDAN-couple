@@ -1,0 +1,80 @@
+{
+  "slides": [
+    {
+      "type": "cover",
+      "eyebrow": "오늘의 질문",
+      "title": "둘 다 답해야\n열리는 질문",
+      "sub": "하루에 하나씩, 서로를 알아가요",
+      "characters": ["together.png"]
+    },
+    {
+      "type": "feature",
+      "title": "네 답이 궁금하면\n나도 솔직하게",
+      "screen": "question-locked.png",
+      "callouts": [
+        {
+          "text": "연인이 먼저\n답했어요",
+          "side": "right",
+          "y": 700
+        }
+      ],
+      "character": "phone.png",
+      "characterSide": "left"
+    },
+    {
+      "type": "feature",
+      "title": "아직 고민 중이면\n살짝 재촉하기",
+      "screen": "question-nudge.png",
+      "callouts": [
+        {
+          "text": "하루 3번까지\n콕콕",
+          "side": "left",
+          "y": 1010
+        }
+      ],
+      "character": "cat.png",
+      "characterSide": "right",
+      "photos": {
+        "y": 370,
+        "h": 108,
+        "images": ["together.png", "phone.png", "diary.png"]
+      }
+    },
+    {
+      "type": "feature",
+      "title": "둘 다 답하면\n오늘의 일기로",
+      "screen": "question-both.png",
+      "callouts": [
+        {
+          "text": "기록 탭에\n쏙 저장",
+          "side": "left",
+          "y": 690
+        },
+        {
+          "text": "한마디도\n남겨요",
+          "side": "right",
+          "y": 1130
+        }
+      ],
+      "photos": {
+        "y": 454,
+        "h": 108,
+        "images": ["together.png", "phone.png", "diary.png"]
+      },
+      "photos2": {
+        "y": 706,
+        "h": 21,
+        "images": ["letter.png"]
+      },
+      "character": "diary.png",
+      "characterSide": "left"
+    },
+    {
+      "type": "closing",
+      "title": "오늘은 누가\n먼저 답할까요?",
+      "sub": "커플 다이어리 콩닥, 곧 만나요",
+      "characters": ["letter.png"]
+    }
+  ],
+  "caption": "네 답이 궁금하면, 나도 솔직하게 🐰🐱\n\n콩닥은 매일 하나씩 질문을 건네요.\n둘 다 답해야 서로의 답이 열리고,\n열린 답은 오늘의 일기로 남아요.\n\n오늘 질문은 이거예요.\n\"요즘 나를 가장 설레게 하는 순간은 언제야?\"\n연인을 태그하고 먼저 답해 보세요 💙\n\n콩닥, 곧 만나요.\n\n#콩닥 #커플다이어리 #커플앱 #커플질문 #연애기록"
+}
