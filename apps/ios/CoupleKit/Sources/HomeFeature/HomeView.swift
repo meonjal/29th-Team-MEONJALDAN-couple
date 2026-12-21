@@ -1,6 +1,10 @@
 import DesignSystem
 import SwiftUI
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 public struct HomeView: View {
   @State private var viewModel: HomeViewModel
   private let onNotificationTap: () -> Void
@@ -8,6 +12,7 @@ public struct HomeView: View {
   private let onSelectTab: (BottomNavTab) -> Void
   private let onFabTap: () -> Void
   private let onHighlightTap: (HomeHighlight) -> Void
+  private let onRecordAction: (HomeRecordAction) -> Void
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -15,7 +20,8 @@ public struct HomeView: View {
     onMenuTap: @escaping () -> Void = {},
     onSelectTab: @escaping (BottomNavTab) -> Void = { _ in },
     onFabTap: @escaping () -> Void = {},
-    onHighlightTap: @escaping (HomeHighlight) -> Void = { _ in }
+    onHighlightTap: @escaping (HomeHighlight) -> Void = { _ in },
+    onRecordAction: @escaping (HomeRecordAction) -> Void = { _ in }
   ) {
     _viewModel = State(initialValue: viewModel)
     self.onNotificationTap = onNotificationTap
@@ -23,32 +29,42 @@ public struct HomeView: View {
     self.onSelectTab = onSelectTab
     self.onFabTap = onFabTap
     self.onHighlightTap = onHighlightTap
+    self.onRecordAction = onRecordAction
   }
 
   public var body: some View {
-    VStack(spacing: 0) {
-      TopNavBar(
-        unreadNotificationCount: unreadNotificationCount,
-        onNotificationTap: onNotificationTap,
-        onMenuTap: onMenuTap
-      )
+    ZStack {
+      VStack(spacing: 0) {
+        TopNavBar(
+          unreadNotificationCount: unreadNotificationCount,
+          onNotificationTap: onNotificationTap,
+          onMenuTap: onMenuTap
+        )
 
-      content
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        content
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-      BottomNavBar(
-        selectedTab: viewModel.selectedTab,
-        onSelectTab: { tab in
-          viewModel.selectTab(tab)
-          onSelectTab(tab)
-        },
-        onFabTap: {
-          viewModel.tapFab()
-          onFabTap()
-        }
-      )
+        BottomNavBar(
+          selectedTab: viewModel.selectedTab,
+          onSelectTab: { tab in
+            viewModel.selectTab(tab)
+            onSelectTab(tab)
+          },
+          onFabTap: {
+            withAnimation(.spring(duration: 0.22)) {
+              viewModel.tapFab()
+            }
+            onFabTap()
+          }
+        )
+      }
+      .background(Tokens.colorBgPage.ignoresSafeArea())
+
+      if viewModel.isRecordMenuExpanded {
+        recordSpeedDialOverlay
+          .transition(.opacity)
+      }
     }
-    .background(Tokens.colorBgPage.ignoresSafeArea())
     .task { await viewModel.load() }
   }
 
@@ -143,6 +159,126 @@ public struct HomeView: View {
 
       Spacer()
     }
+  }
+
+  private var recordSpeedDialOverlay: some View {
+    ZStack(alignment: .bottomTrailing) {
+      Tokens.colorBgDim
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture {
+          withAnimation(.spring(duration: 0.2)) {
+            viewModel.closeRecordMenu()
+          }
+        }
+        .accessibilityLabel("기록 메뉴 닫기")
+        .accessibilityAddTraits(.isButton)
+
+      VStack(spacing: Tokens.spacingCompact) {
+        VStack(spacing: Tokens.spacingSm) {
+          ForEach(HomeRecordAction.allCases, id: \.self) { action in
+            Button {
+              withAnimation(.spring(duration: 0.2)) {
+                viewModel.selectRecordAction(action)
+              }
+              onRecordAction(action)
+            } label: {
+              recordActionIcon(for: action)
+                .foregroundStyle(Tokens.colorIconPrimary)
+                .frame(width: 60, height: 60)
+                .background(Tokens.colorBgSubtle)
+                .clipShape(Circle())
+                .shadow(color: Tokens.colorShadowFab, radius: 3, x: 0, y: 0)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(action.accessibilityTitle)
+          }
+        }
+
+        Button {
+          withAnimation(.spring(duration: 0.2)) {
+            viewModel.closeRecordMenu()
+          }
+        } label: {
+          speedDialIcon(
+            assetName: "ic_chevron_down",
+            fallbackSystemName: "chevron.down",
+            width: 24,
+            height: 24
+          )
+          .foregroundStyle(Tokens.colorIconInverse)
+          .frame(width: 60, height: 60)
+          .background(Tokens.colorBgInverse)
+          .clipShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("기록 메뉴 닫기")
+      }
+      .padding(.trailing, Tokens.spacingMl)
+      .padding(.bottom, Tokens.spacingMd)
+    }
+  }
+
+  @ViewBuilder
+  private func recordActionIcon(for action: HomeRecordAction) -> some View {
+    switch action {
+    case .question:
+      speedDialIcon(
+        assetName: "ic_record_question",
+        fallbackSystemName: "questionmark.bubble.fill",
+        width: 30,
+        height: 27
+      )
+    case .write:
+      speedDialIcon(
+        assetName: "ic_record_write",
+        fallbackSystemName: "doc.text.fill",
+        width: 28,
+        height: 28
+      )
+    case .doodle:
+      speedDialIcon(
+        assetName: "ic_record_doodle",
+        fallbackSystemName: "scribble.variable",
+        width: 28,
+        height: 28
+      )
+    case .camera:
+      speedDialIcon(
+        assetName: "ic_record_camera",
+        fallbackSystemName: "camera.fill",
+        width: 32,
+        height: 32
+      )
+    }
+  }
+
+  @ViewBuilder
+  private func speedDialIcon(
+    assetName: String,
+    fallbackSystemName: String,
+    width: CGFloat,
+    height: CGFloat
+  ) -> some View {
+    #if canImport(UIKit)
+      if let uiImage = UIImage(named: assetName, in: .main, compatibleWith: nil) {
+        Image(uiImage: uiImage)
+          .renderingMode(.template)
+          .resizable()
+          .scaledToFit()
+          .frame(width: width, height: height)
+      } else {
+        Image(systemName: fallbackSystemName)
+          .resizable()
+          .scaledToFit()
+          .frame(width: width, height: height)
+      }
+    #else
+      Image(systemName: fallbackSystemName)
+        .resizable()
+        .scaledToFit()
+        .frame(width: width, height: height)
+    #endif
   }
 
   private var failedView: some View {

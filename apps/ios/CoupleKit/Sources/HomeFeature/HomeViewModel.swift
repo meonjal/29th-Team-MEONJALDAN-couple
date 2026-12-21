@@ -7,6 +7,22 @@ public enum HomeHighlightType: String, Equatable, Sendable {
   case heart = "HEART"
 }
 
+public enum HomeRecordAction: String, Equatable, Sendable, CaseIterable {
+  case question
+  case write
+  case doodle
+  case camera
+
+  public var accessibilityTitle: String {
+    switch self {
+    case .question: "오늘의 질문 기록"
+    case .write: "글쓰기"
+    case .doodle: "낙서하기"
+    case .camera: "사진 찍기"
+    }
+  }
+}
+
 public struct HomeHighlight: Equatable, Sendable {
   public let type: HomeHighlightType
   public let message: String
@@ -112,6 +128,7 @@ public final class HomeViewModel {
 
   public private(set) var state: State = .loading
   public private(set) var selectedTab: BottomNavTab = .home
+  public private(set) var isRecordMenuExpanded: Bool = false
   private let fetcher: HomeFetching
   private let analytics: AnalyticsTracking
   private var hasTrackedHomeViewed = false
@@ -155,9 +172,22 @@ public final class HomeViewModel {
   }
 
   public func tapFab() {
+    isRecordMenuExpanded = true
     analytics.track(
       event: "home_fab_clicked",
       properties: ["selected_tab": selectedTab.rawValue]
+    )
+  }
+
+  public func closeRecordMenu() {
+    isRecordMenuExpanded = false
+  }
+
+  public func selectRecordAction(_ action: HomeRecordAction) {
+    isRecordMenuExpanded = false
+    analytics.track(
+      event: "home_record_action_selected",
+      properties: ["action": action.rawValue]
     )
   }
 

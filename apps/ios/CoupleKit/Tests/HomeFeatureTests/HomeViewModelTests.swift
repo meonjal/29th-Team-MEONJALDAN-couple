@@ -211,4 +211,31 @@ struct HomeViewModelTests {
       ]
     )
   }
+
+  @Test func FAB_스피드다이얼_열기_닫기_및_액션_선택_시_상태와_이벤트가_갱신된다() {
+    let spy = SpyAnalyticsTracker()
+    let viewModel = HomeViewModel(
+      fetcher: StubHomeFetcher([.success(makeSampleSummary())]),
+      analytics: spy
+    )
+
+    #expect(viewModel.isRecordMenuExpanded == false)
+
+    viewModel.tapFab()
+    #expect(viewModel.isRecordMenuExpanded == true)
+
+    viewModel.closeRecordMenu()
+    #expect(viewModel.isRecordMenuExpanded == false)
+
+    viewModel.tapFab()
+    viewModel.selectRecordAction(.doodle)
+    #expect(viewModel.isRecordMenuExpanded == false)
+
+    let actionEvents = spy.events.filter { $0.name == "home_record_action_selected" }
+    #expect(
+      actionEvents == [
+        TrackedEvent(name: "home_record_action_selected", properties: ["action": "doodle"])
+      ]
+    )
+  }
 }
