@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 캐릭터 에셋 키(`character_me`, `character_partner`)에 해당하는 번들 이미지를 표시한다.
-/// 상대 프로필(`isPrimary == false`)은 `67×102` 둥근 카드(`radius 20`, `2px gray/900` 테두리, `bg/page` 배경)에
+/// 캐릭터 에셋 키(`character_me`, `character_partner`)에 해당하는 이미지를 R2 CDN(캐시 포함)에서 표시한다.
+/// 상대 프로필(`isPrimary == false`)은 `67×102` 둥근 카드(`radius 20`, `2px` 손그림 테두리, `bg/page` 배경)에
 /// 얼굴 위쪽을 확대 크롭하여 표시한다.
 public struct CharacterAvatarView: View {
   private let assetKey: String
@@ -24,12 +24,12 @@ public struct CharacterAvatarView: View {
 
   @ViewBuilder
   private var primaryAvatar: some View {
-    if let bundledImage = CoupleBundledImage.load(named: assetKey) {
-      bundledImage
+    CoupleRemoteImage(assetKey: assetKey) { image in
+      image
         .resizable()
         .scaledToFit()
         .frame(width: size, height: size)
-    } else {
+    } placeholder: {
       placeholder(width: size, height: size)
     }
   }
@@ -47,13 +47,13 @@ public struct CharacterAvatarView: View {
     return ZStack(alignment: .center) {
       shape.fill(Tokens.colorBgPage)
 
-      if let bundledImage = CoupleBundledImage.load(named: assetKey) {
-        bundledImage
+      CoupleRemoteImage(assetKey: assetKey) { image in
+        image
           .resizable()
           .scaledToFill()
           .frame(width: 162, height: 162)
           .offset(y: 46)
-      } else {
+      } placeholder: {
         Image(systemName: "heart.circle.fill")
           .resizable()
           .scaledToFit()
