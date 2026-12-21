@@ -32,7 +32,7 @@ public struct CharacterAvatarView: View {
           .scaledToFit()
           .frame(width: size, height: size)
       } placeholder: {
-        placeholder(width: size, height: size)
+        EmptyView()
       }
       .opacity(is3DReady ? 0 : 1)
 
@@ -82,20 +82,5 @@ public struct CharacterAvatarView: View {
     .overlay(
       shape.stroke(Tokens.colorIconPrimary, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
     )
-  }
-
-  private func placeholder(width: CGFloat, height: CGFloat) -> some View {
-    ZStack {
-      Circle()
-        .fill(Tokens.colorBgSurface)
-        .shadow(color: Tokens.colorShadowBubble, radius: 6, x: 0, y: 4)
-      Image(systemName: "face.smiling.inverse")
-        .resizable()
-        .scaledToFit()
-        .frame(width: width * 0.48, height: height * 0.48)
-        .foregroundStyle(Tokens.colorTextBubble)
-    }
-    .frame(width: width, height: height)
-    .accessibilityHidden(true)
   }
 }
