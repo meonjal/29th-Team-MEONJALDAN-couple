@@ -43,7 +43,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: ic_splash_ios
         APIBaseURL: $(API_BASE_URL)
         MixpanelToken: $(MIXPANEL_TOKEN)
         NSAppTransportSecurity:
