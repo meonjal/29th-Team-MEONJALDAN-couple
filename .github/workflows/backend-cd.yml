@@ -1,7 +1,7 @@
 name: Backend CD
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] guarded by main ref + same-repo push checks
     workflows: [CI]
     types: [completed]
     branches: [main]
@@ -86,7 +86,10 @@ jobs:
 
   verify-external:
     needs: [resolve-image, deploy]
-    if: github.event_name == 'workflow_run' && needs.deploy.result == 'success'
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      needs.deploy.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
