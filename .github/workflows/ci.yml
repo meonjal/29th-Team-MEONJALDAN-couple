@@ -38,7 +38,9 @@ jobs:
       - uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
       - id: affected
         run: |
-          if pnpm nx show projects --affected --json | grep -q '"ios"'; then
+          # iOS 빌드 환경을 정하는 워크플로 파일이 바뀌어도 iOS 작업을 돌린다. Nx는 이 파일들을 모른다.
+          if pnpm nx show projects --affected --json | grep -q '"ios"' \
+            || git diff --name-only "$NX_BASE" "$NX_HEAD" | grep -qE '^\.github/workflows/(ci|ios-release)\.yml$'; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"
@@ -114,10 +116,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     # macOS 러너는 Linux보다 분당 비용이 약 10배다. 이미지와 Xcode 버전을 고정해 갑작스러운 변경을 막는다.
-    runs-on: macos-26
+    # ios-release.yml과 같은 이미지·Xcode를 쓴다. 2027년 4월부터 App Store 업로드에 iOS 27 SDK가 필요하다.
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
