@@ -70,6 +70,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # openapi-generator는 실행할 때 Maven Central에서 jar를 받는다. GitHub 러너는 IP를 나눠 써서
+      # 429(요청 제한)로 막힐 때가 있으므로 jar를 캐시해 두고, 버전(openapitools.json)이 바뀔 때만 다시 받는다.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/openapi-generator # openapitools.json의 storageDir
+          key: openapi-generator-jar-${{ hashFiles('openapitools.json') }}
+
       - uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
 
       # 워크플로 보안 검사 (SHA 고정, 권한, 인젝션 등)
@@ -84,7 +91,8 @@ jobs:
       # 생성물(디자인 토큰, 공용 에셋, OpenAPI, Swift·Kotlin 클라이언트)이 원본과 일치하는지 확인한다.
       - run: pnpm tokens:generate
       - run: pnpm assets:generate
-      - run: pnpm api:generate
+      # 캐시가 없을 때 jar 다운로드가 429로 막히면 잠시 쉬고 다시 시도한다.
+      - run: pnpm api:generate || { sleep 30; pnpm api:generate; } || { sleep 60; pnpm api:generate; }
       - run: pnpm api:check
       - run: test -z "$(git status --porcelain -- apps/backend/openapi.json apps/ios/APIClient apps/ios/CoupleKit/Sources/DesignSystem/Generated apps/ios/App/Resources apps/android/core/network apps/android/core/designsystem/src/main/kotlin/com/meonjaldan/couple/core/designsystem/generated apps/android/core/designsystem/src/main/res)"
 
