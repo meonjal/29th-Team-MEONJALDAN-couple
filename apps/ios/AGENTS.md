@@ -38,10 +38,29 @@ apps/ios/
 
 ## TestFlight 업로드
 
-빌드하는 맥에 `Apple Distribution` 인증서(비밀키 포함)와 `Couple App Store` 프로파일을 설치하고, Xcode에 팀(`DB2QTSWS2C`) 계정으로 로그인해 둔다. `.p12`, `.mobileprovision`, `.p8`은 커밋하지 않는다.
+main에 머지한 커밋에 `ios-v<버전>` 태그를 올리면 `.github/workflows/ios-release.yml`이 Release 빌드를 만들어 TestFlight에 올린다.
 
-1. `project.yml`의 `CURRENT_PROJECT_VERSION`을 올린다. 같은 번호는 다시 올릴 수 없다.
-2. `apps/ios`에서 실행한다.
+```sh
+git switch main && git pull
+git tag ios-v0.1.0
+git push origin ios-v0.1.0
+```
+
+- **버전:** 태그의 숫자가 앱 버전이 된다. `project.yml`의 `MARKETING_VERSION`은 로컬 빌드용이다.
+- **빌드 번호:** 워크플로 실행 번호에 `IOS_BUILD_NUMBER_OFFSET`을 더해 자동으로 정한다. 손으로 올려 번호가 겹치면 오프셋을 올린다.
+- **비밀 값:** GitHub `testflight` 환경에 둔다. 이 환경은 `ios-v*` 태그에서만 쓸 수 있다.
+
+| 이름                                                           | 내용                                                                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`           | `Apple Distribution` 인증서와 비밀키(`.p12`), 비밀번호                                                                          |
+| `IOS_PROFILE_BASE64`                                           | `Couple App Store` 프로파일                                                                                                     |
+| `ASC_API_KEY_P8_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID` | App Store Connect **팀** API 키(`.p8`)와 키 ID, 발급자 ID. 개인 키는 발급자 ID가 없어 쓸 수 없다. 계정 소유자나 관리자가 만든다 |
+
+`.p12`, `.mobileprovision`, `.p8`은 커밋하지 않는다. `MIXPANEL_TOKEN_PROD`는 레포 비밀 값을 쓴다.
+
+### 맥에서 직접 올릴 때
+
+빌드하는 맥에 인증서와 프로파일을 설치하고, Xcode에 팀(`DB2QTSWS2C`) 계정으로 로그인해 둔다. `project.yml`의 `CURRENT_PROJECT_VERSION`을 이미 올린 번호보다 크게 바꾸고 `apps/ios`에서 실행한다.
 
 ```sh
 pnpm nx run ios:generate
