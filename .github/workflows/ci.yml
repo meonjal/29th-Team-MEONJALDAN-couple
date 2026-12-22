@@ -117,10 +117,12 @@ jobs:
     if: needs.changes.outputs.ios == 'true'
     # macOS 러너는 Linux보다 분당 비용이 약 10배다. 이미지와 Xcode 버전을 고정해 갑작스러운 변경을 막는다.
     # ios-release.yml과 같은 이미지·Xcode를 쓴다. 2027년 4월부터 App Store 업로드에 iOS 27 SDK가 필요하다.
-    runs-on: xcode-27
+    # xcode-27 이미지는 2026-12 기준 러너를 자주 못 잡아(15분 대기 후 취소) macos-26에 둔다.
+    # macos-26에 Xcode 27이 들어오거나 xcode-27 수급이 나아지면 2027년 4월 전에 올린다.
+    runs-on: macos-26
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
