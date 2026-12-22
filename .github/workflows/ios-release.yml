@@ -1,0 +1,121 @@
+name: iOS TestFlight
+
+# `ios-v<버전>` 태그(예: ios-v0.1.0)를 main 커밋에 올리면 Release 빌드를 만들어 TestFlight에 올린다.
+# 빌드 번호는 이 워크플로의 실행 번호 + IOS_BUILD_NUMBER_OFFSET이라 매번 커진다.
+on:
+  push:
+    tags:
+      - 'ios-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  # 0.1.0 (1)은 손으로 올렸다. 실행 번호 1이 빌드 2가 되게 한다.
+  IOS_BUILD_NUMBER_OFFSET: 1
+
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 45
+    # 서명 키와 API 키는 이 환경에만 있다. 환경은 ios-v* 태그에서만 쓸 수 있게 막아 둔다.
+    environment: testflight
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 태그가 main 커밋인지, 버전 형식이 맞는지 확인
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$TAG 는 main에 없는 커밋입니다. main에 머지한 커밋에 태그를 다세요."
+            exit 1
+          }
+          version="${TAG#ios-v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::태그는 ios-v1.2.3 형식이어야 합니다: $TAG"
+            exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$((RUN_NUMBER + IOS_BUILD_NUMBER_OFFSET))" >> "$GITHUB_OUTPUT"
+
+      - name: 서명 인증서와 프로파일 설치
+        env:
+          CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          echo "$CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          echo "$PROFILE_BASE64" | base64 --decode > "$profiles/couple-app-store.mobileprovision"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: App Store Connect API 키 준비
+        env:
+          API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: |
+          echo "$API_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/asc-api-key.p8"
+
+      - run: brew install xcodegen
+      - run: xcodebuild -version
+
+      - name: Release 아카이브
+        working-directory: apps/ios
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          MIXPANEL_TOKEN: ${{ secrets.MIXPANEL_TOKEN_PROD }}
+        run: |
+          xcodegen generate --quiet
+          xcodebuild -project Couple.xcodeproj -scheme Couple -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Couple.xcarchive" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            MIXPANEL_TOKEN="$MIXPANEL_TOKEN" OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
+            -quiet archive
+
+      - name: TestFlight 업로드
+        working-directory: apps/ios
+        env:
+          API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          cp ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -replace destination -string upload "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Couple.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -authenticationKeyPath "$RUNNER_TEMP/asc-api-key.p8" \
+            -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_ISSUER_ID"
+
+      - name: 결과
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: echo "### TestFlight에 $VERSION ($BUILD)을 올렸습니다. Apple 처리 후 테스터에게 배포됩니다." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 서명 정보 삭제
+        if: always()
+        run: |
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
+          rm -f "$RUNNER_TEMP/asc-api-key.p8" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/couple-app-store.mobileprovision"
