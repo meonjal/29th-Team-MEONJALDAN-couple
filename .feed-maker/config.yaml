@@ -17,6 +17,10 @@ fonts:
 logo: ../packages/design-tokens/assets/icons/ic_logo.svg
 images: characters
 screens: screens
+device: # 앱 화면을 감싸는 아이폰 목업 (Figma 773:7904)
+  frame: device/iphone.png # 화면 자리가 투명한 틀
+  mask: device/iphone-screen.png # 화면 모양. 불투명한 곳만 보인다
+  screen: [59, 48, 1236, 2668] # 틀 안의 화면 위치와 크기 [x, y, 너비, 높이] px
 faceCenter: # 얼굴 중심의 가로 위치(0~1). 혼자 나올 때 얼굴을 가운데에 맞춘다
   rabbit.png: 0.59
   cat.png: 0.511
