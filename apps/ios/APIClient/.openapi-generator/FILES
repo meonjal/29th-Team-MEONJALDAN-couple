@@ -1,5 +1,6 @@
 Package.swift
 Sources/APIs/HealthAPI.swift
+Sources/APIs/QuestionAPI.swift
 Sources/Infrastructure/APIHelper.swift
 Sources/Infrastructure/APIs.swift
 Sources/Infrastructure/CodableHelper.swift
@@ -17,3 +18,5 @@ Sources/Models/ApiErrorDetail.swift
 Sources/Models/ApiErrorResponse.swift
 Sources/Models/DeploymentResponseDto.swift
 Sources/Models/HealthResponseDto.swift
+Sources/Models/TodayQuestionApiResponse.swift
+Sources/Models/TodayQuestionResponse.swift
