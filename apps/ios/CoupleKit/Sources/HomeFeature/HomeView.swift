@@ -9,6 +9,8 @@ public struct HomeView: View {
   private let onFabTap: () -> Void
   private let onHighlightTap: (HomeHighlight) -> Void
   private let onRecordAction: (HomeRecordAction) -> Void
+  private let onQuestionAction: (TodayQuestionAction) -> Void
+  @State private var sheetDragOffset: CGFloat = 0
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -17,7 +19,8 @@ public struct HomeView: View {
     onSelectTab: @escaping (BottomNavTab) -> Void = { _ in },
     onFabTap: @escaping () -> Void = {},
     onHighlightTap: @escaping (HomeHighlight) -> Void = { _ in },
-    onRecordAction: @escaping (HomeRecordAction) -> Void = { _ in }
+    onRecordAction: @escaping (HomeRecordAction) -> Void = { _ in },
+    onQuestionAction: @escaping (TodayQuestionAction) -> Void = { _ in }
   ) {
     _viewModel = State(initialValue: viewModel)
     self.onNotificationTap = onNotificationTap
@@ -26,6 +29,7 @@ public struct HomeView: View {
     self.onFabTap = onFabTap
     self.onHighlightTap = onHighlightTap
     self.onRecordAction = onRecordAction
+    self.onQuestionAction = onQuestionAction
   }
 
   public var body: some View {
@@ -51,7 +55,9 @@ public struct HomeView: View {
               viewModel.tapFab()
             }
             if expanded {
+              sheetDragOffset = 0
               onFabTap()
+              Task { await viewModel.loadTodayQuestion() }
             }
           }
         )
@@ -59,8 +65,18 @@ public struct HomeView: View {
       .background(Tokens.colorBgPage.ignoresSafeArea())
 
       if viewModel.isRecordMenuExpanded {
-        recordSpeedDialOverlay
+        Tokens.colorBgDim
+          .ignoresSafeArea()
+          .contentShape(Rectangle())
+          .onTapGesture { closeSheet(.dim) }
+          .accessibilityLabel("남기기 시트 닫기")
+          .accessibilityAddTraits(.isButton)
           .transition(.opacity)
+          .zIndex(1)
+
+        recordSheet
+          .transition(.move(edge: .bottom))
+          .zIndex(2)
       }
     }
     .task { await viewModel.load() }
@@ -161,109 +177,61 @@ public struct HomeView: View {
     }
   }
 
-  private var recordSpeedDialOverlay: some View {
-    ZStack(alignment: .bottomTrailing) {
-      Tokens.colorBgDim
-        .ignoresSafeArea()
-        .contentShape(Rectangle())
-        .onTapGesture {
-          withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu(method: .dim)
+  private var recordSheet: some View {
+    VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      RecordSheet(
+        question: sheetQuestion,
+        items: HomeRecordAction.allCases.map(\.sheetItem),
+        onQuestionAction: {
+          let action = withAnimation(.spring(duration: 0.2)) {
+            viewModel.selectQuestionAction()
+          }
+          if let action {
+            onQuestionAction(action)
+          }
+        },
+        onSelectItem: { item in
+          guard let action = HomeRecordAction(rawValue: item.id) else { return }
+          let selected = withAnimation(.spring(duration: 0.2)) {
+            viewModel.selectRecordAction(action)
+          }
+          if selected {
+            onRecordAction(action)
           }
         }
-        .accessibilityLabel("기록 메뉴 닫기")
-        .accessibilityAddTraits(.isButton)
-
-      VStack(spacing: Tokens.spacingCompact) {
-        VStack(spacing: Tokens.spacingSm) {
-          ForEach(HomeRecordAction.allCases, id: \.self) { action in
-            Button {
-              let selected = withAnimation(.spring(duration: 0.2)) {
-                viewModel.selectRecordAction(action)
-              }
-              if selected {
-                onRecordAction(action)
-              }
-            } label: {
-              recordActionIcon(for: action)
-                .foregroundStyle(Tokens.colorIconPrimary)
-                .frame(width: 60, height: 60)
-                .background(Tokens.colorBgSubtle)
-                .clipShape(Circle())
-                .shadow(color: Tokens.colorShadowFab, radius: 3, x: 0, y: 0)
+      )
+      .offset(y: sheetDragOffset)
+      .gesture(
+        DragGesture()
+          .onChanged { value in
+            sheetDragOffset = max(0, value.translation.height)
+          }
+          .onEnded { value in
+            // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
+            if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
+              closeSheet(.drag)
+            } else {
+              withAnimation(.spring(duration: 0.2)) { sheetDragOffset = 0 }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(action.accessibilityTitle)
           }
-        }
+      )
+    }
+    .ignoresSafeArea(edges: .bottom)
+  }
 
-        Button {
-          withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu(method: .chevron)
-          }
-        } label: {
-          speedDialIcon(
-            assetName: "ic_chevron_down",
-            fallbackSystemName: "chevron.down",
-            width: 24,
-            height: 24
-          )
-          .foregroundStyle(Tokens.colorIconInverse)
-          .frame(width: 60, height: 60)
-          .background(Tokens.colorBgInverse)
-          .clipShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("기록 메뉴 닫기")
-      }
-      .padding(.trailing, Tokens.spacingCompact)
-      .padding(.bottom, Tokens.spacingSm)
+  private var sheetQuestion: RecordSheetQuestionState {
+    switch viewModel.questionCard {
+    case .loading: .loading
+    case .hidden: .hidden
+    case .loaded(let question): .loaded(question.card(partnerName: viewModel.partnerName))
     }
   }
 
-  @ViewBuilder
-  private func recordActionIcon(for action: HomeRecordAction) -> some View {
-    switch action {
-    case .question:
-      speedDialIcon(
-        assetName: "ic_record_question",
-        fallbackSystemName: "questionmark.bubble.fill",
-        width: 30,
-        height: 27
-      )
-    case .write:
-      speedDialIcon(
-        assetName: "ic_record_write",
-        fallbackSystemName: "doc.text.fill",
-        width: 28,
-        height: 28
-      )
-    case .doodle:
-      speedDialIcon(
-        assetName: "ic_record_doodle",
-        fallbackSystemName: "scribble.variable",
-        width: 28,
-        height: 28
-      )
-    case .camera:
-      speedDialIcon(
-        assetName: "ic_record_camera",
-        fallbackSystemName: "camera.fill",
-        width: 32,
-        height: 32
-      )
+  private func closeSheet(_ method: HomeRecordMenuCloseMethod) {
+    withAnimation(.spring(duration: 0.2)) {
+      viewModel.closeRecordMenu(method: method)
     }
-  }
-
-  @ViewBuilder
-  private func speedDialIcon(
-    assetName: String,
-    fallbackSystemName: String,
-    width: CGFloat,
-    height: CGFloat
-  ) -> some View {
-    CoupleTemplateIcon(assetName: assetName, fallbackSystemName: fallbackSystemName)
-      .frame(width: width, height: height)
   }
 
   private var failedView: some View {
@@ -281,5 +249,29 @@ public struct HomeView: View {
       .frame(maxWidth: 220)
     }
     .padding(Tokens.spacingLg)
+  }
+}
+
+extension HomeRecordAction {
+  var sheetItem: RecordSheetItem {
+    switch self {
+    case .photo:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_camera",
+        fallbackSystemName: "camera.fill", iconSize: 32, accessibilityLabel: accessibilityTitle)
+    case .doodle:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_doodle",
+        fallbackSystemName: "scribble.variable", iconSize: 28,
+        accessibilityLabel: accessibilityTitle)
+    case .text:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_write",
+        fallbackSystemName: "doc.text.fill", iconSize: 24, accessibilityLabel: accessibilityTitle)
+    case .voice:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_voice",
+        fallbackSystemName: "mic.fill", iconSize: 28, accessibilityLabel: accessibilityTitle)
+    }
   }
 }

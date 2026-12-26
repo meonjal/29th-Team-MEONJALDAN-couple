@@ -8,23 +8,26 @@ public enum HomeHighlightType: String, Equatable, Sendable {
 
 public enum HomeRecordMenuCloseMethod: String, Equatable, Sendable {
   case dim
-  case chevron
+  case drag
+  case back
 }
 
 public enum HomeRecordAction: String, Equatable, Sendable, CaseIterable {
-  case question
-  case write
+  case photo
   case doodle
-  case camera
+  case text
+  case voice
 
-  public var accessibilityTitle: String {
+  public var title: String {
     switch self {
-    case .question: "오늘의 질문 기록"
-    case .write: "글쓰기"
-    case .doodle: "낙서하기"
-    case .camera: "사진 찍기"
+    case .photo: "사진"
+    case .doodle: "낙서"
+    case .text: "텍스트"
+    case .voice: "음성"
     }
   }
+
+  public var accessibilityTitle: String { "\(title) 남기기" }
 }
 
 public struct HomeHighlight: Equatable, Sendable {
@@ -127,17 +130,28 @@ public final class HomeViewModel {
   public private(set) var state: State = .loading
   public private(set) var selectedTab: BottomNavTab = .home
   public private(set) var isRecordMenuExpanded: Bool = false
+  public private(set) var questionCard: TodayQuestionCardState = .hidden
   private let fetcher: HomeFetching
+  private let questionFetcher: TodayQuestionFetching
   private let analytics: AnalyticsTracking
   private var hasTrackedHomeViewed = false
   private var loadGeneration: UInt64 = 0
+  private var questionGeneration: UInt64 = 0
 
   public init(
     fetcher: HomeFetching = PreviewHomeFetcher(),
+    questionFetcher: TodayQuestionFetching = PreviewTodayQuestionFetcher(),
     analytics: AnalyticsTracking = NoopAnalyticsTracker()
   ) {
     self.fetcher = fetcher
+    self.questionFetcher = questionFetcher
     self.analytics = analytics
+  }
+
+  /// 카드의 상대 이름. 홈 요약을 아직 못 받았으면 "상대"로 쓴다.
+  public var partnerName: String {
+    if case .loaded(let summary) = state { return summary.partnerName }
+    return "상대"
   }
 
   public func load() async {
@@ -176,10 +190,12 @@ public final class HomeViewModel {
     )
   }
 
+  /// 시트를 연다. 열렸으면 true를 돌려주고, 호출한 쪽이 `loadTodayQuestion()`을 부른다.
   @discardableResult
   public func tapFab() -> Bool {
     guard !isRecordMenuExpanded else { return false }
     isRecordMenuExpanded = true
+    questionCard = .loading
     analytics.track(
       event: "home_fab_clicked",
       properties: ["selected_tab": selectedTab.rawValue]
@@ -187,7 +203,24 @@ public final class HomeViewModel {
     return true
   }
 
-  public func closeRecordMenu(method: HomeRecordMenuCloseMethod = .chevron) {
+  /// 시트를 열 때마다 오늘의 질문을 다시 부른다. 실패하면 카드를 숨긴다.
+  public func loadTodayQuestion() async {
+    questionGeneration &+= 1
+    let generation = questionGeneration
+    questionCard = .loading
+    let next: TodayQuestionCardState
+    do {
+      next = .loaded(try await questionFetcher.fetchTodayQuestion())
+    } catch is CancellationError {
+      return
+    } catch {
+      next = .hidden
+    }
+    guard generation == questionGeneration, !Task.isCancelled else { return }
+    questionCard = next
+  }
+
+  public func closeRecordMenu(method: HomeRecordMenuCloseMethod) {
     guard isRecordMenuExpanded else { return }
     isRecordMenuExpanded = false
     analytics.track(
@@ -205,6 +238,21 @@ public final class HomeViewModel {
       properties: ["action": action.rawValue]
     )
     return true
+  }
+
+  /// 카드 버튼. 시트를 닫고 할 일(답하기·콕 찌르기·보러가기)을 돌려준다. 카드가 없으면 nil.
+  @discardableResult
+  public func selectQuestionAction() -> TodayQuestionAction? {
+    guard isRecordMenuExpanded, case .loaded(let question) = questionCard else { return nil }
+    isRecordMenuExpanded = false
+    analytics.track(
+      event: "today_question_card_clicked",
+      properties: [
+        "action": question.action.rawValue,
+        "question_number": String(question.number),
+      ]
+    )
+    return question.action
   }
 
   /// 말풍선 바로가기 진입 시 최신 소식을 읽음 처리(로컬 상태에서 제거)하고 이동 대상을 반환한다.

@@ -201,7 +201,7 @@ struct HomeViewModelTests {
 
     #expect(viewModel.tapFab() == true)
     #expect(viewModel.tapFab() == false)
-    viewModel.closeRecordMenu(method: .chevron)
+    viewModel.closeRecordMenu(method: .drag)
     viewModel.selectTab(.record)
     #expect(viewModel.tapFab() == true)
 
@@ -213,15 +213,15 @@ struct HomeViewModelTests {
       ]
     )
 
-    let chevronCloseEvents = spy.events.filter { $0.name == "home_record_menu_closed" }
+    let dragCloseEvents = spy.events.filter { $0.name == "home_record_menu_closed" }
     #expect(
-      chevronCloseEvents == [
-        TrackedEvent(name: "home_record_menu_closed", properties: ["close_method": "chevron"])
+      dragCloseEvents == [
+        TrackedEvent(name: "home_record_menu_closed", properties: ["close_method": "drag"])
       ]
     )
   }
 
-  @Test func FAB_스피드다이얼_열기_닫기_및_액션_선택_시_상태와_이벤트가_갱신된다() {
+  @Test func FAB_기록_시트_열기_닫기_및_액션_선택_시_상태와_이벤트가_갱신된다() {
     let spy = SpyAnalyticsTracker()
     let viewModel = HomeViewModel(
       fetcher: StubHomeFetcher([.success(makeSampleSummary())]),
@@ -234,10 +234,10 @@ struct HomeViewModelTests {
     #expect(viewModel.isRecordMenuExpanded == true)
 
     viewModel.closeRecordMenu(method: .dim)
-    viewModel.closeRecordMenu(method: .chevron)
+    viewModel.closeRecordMenu(method: .drag)
     #expect(viewModel.isRecordMenuExpanded == false)
 
-    #expect(viewModel.selectRecordAction(.write) == false)
+    #expect(viewModel.selectRecordAction(.text) == false)
 
     viewModel.tapFab()
     #expect(viewModel.selectRecordAction(.doodle) == true)

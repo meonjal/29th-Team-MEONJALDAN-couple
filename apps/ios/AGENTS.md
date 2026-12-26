@@ -35,6 +35,7 @@ apps/ios/
 | `pnpm nx run ios:build`    | 시뮬레이터용 빌드 (Xcode iOS 플랫폼 컴포넌트 필요)         |
 
 - API 주소는 `project.yml`의 `API_BASE_URL` 빌드 설정에서 Info.plist로 들어간다.
+- 로그인 전 임시 사용자 ID는 `DEV_USER_ID` 빌드 설정(Info.plist `DevUserID`)으로 넣는다. Debug는 개발 시드 사용자, Release는 비워 둔다([ADR 0008](../../docs/adr/0008-temporary-user-header.md)).
 
 ## TestFlight 업로드
 

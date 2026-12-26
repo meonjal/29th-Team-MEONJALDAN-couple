@@ -48,6 +48,7 @@ targets:
           UIImageName: ic_splash_ios
         APIBaseURL: $(API_BASE_URL)
         MixpanelToken: $(MIXPANEL_TOKEN)
+        DevUserID: $(DEV_USER_ID)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIAppFonts:
@@ -61,6 +62,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.meonjal.couple
         API_BASE_URL: http://localhost:3000
         MIXPANEL_TOKEN: ''
+        # 로그인 전 임시 사용자 식별자(ADR 0008). 개발 시드의 사용자다. 비우면 오늘의 질문 카드를 숨긴다.
+        DEV_USER_ID: 6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # iPhone 전용
@@ -69,6 +72,8 @@ targets:
         # TestFlight·App Store용. API 경로에 /api가 들어 있어 주소에는 붙이지 않는다.
         Release:
           API_BASE_URL: https://couple-user-api.meonjaldan.workers.dev
+          # 운영 DB에는 시드 사용자가 없다(ADR 0008).
+          DEV_USER_ID: ''
           # 인증서와 프로파일은 빌드하는 맥에 따로 설치한다. 레포에 올리지 않는다.
           CODE_SIGN_STYLE: Manual
           DEVELOPMENT_TEAM: DB2QTSWS2C
