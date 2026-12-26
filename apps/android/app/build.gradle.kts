@@ -31,6 +31,15 @@ android {
                 .replace("\n", "")
         val escapedMixpanelToken = mixpanelToken.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "MIXPANEL_TOKEN", "\"$escapedMixpanelToken\"")
+        // 로그인 전 임시 사용자 식별자(ADR 0008). 개발 시드의 사용자다. 비우면 오늘의 질문 카드를 숨긴다.
+        buildConfigField("String", "DEV_USER_ID", "\"6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f\"")
+    }
+
+    buildTypes {
+        release {
+            // 운영 DB에는 시드 사용자가 없다(ADR 0008).
+            buildConfigField("String", "DEV_USER_ID", "\"\"")
+        }
     }
 
     buildFeatures {

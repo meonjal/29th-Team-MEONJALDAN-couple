@@ -2,10 +2,16 @@ package com.meonjaldan.couple.feature.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,32 +20,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.meonjaldan.couple.core.designsystem.CoupleFontFamily
@@ -48,10 +52,14 @@ import com.meonjaldan.couple.core.designsystem.components.BottomNavBar
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
 import com.meonjaldan.couple.core.designsystem.components.CharacterAvatar
 import com.meonjaldan.couple.core.designsystem.components.CoupleButton
+import com.meonjaldan.couple.core.designsystem.components.RecordSheet
+import com.meonjaldan.couple.core.designsystem.components.RecordSheetItem
+import com.meonjaldan.couple.core.designsystem.components.RecordSheetQuestionState
 import com.meonjaldan.couple.core.designsystem.components.SpeechBubble
 import com.meonjaldan.couple.core.designsystem.components.TopNavBar
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
 import com.meonjaldan.couple.core.designsystem.rememberCoupleFontFamily
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeRoute(
@@ -62,16 +70,19 @@ fun HomeRoute(
     onFabTap: () -> Unit = {},
     onHighlightTap: (HomeHighlight) -> Unit = {},
     onRecordAction: (HomeRecordAction) -> Unit = {},
+    onQuestionAction: (TodayQuestionAction) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val selectedTab by viewModel.selectedTab.collectAsState()
     val isRecordMenuExpanded by viewModel.isRecordMenuExpanded.collectAsState()
+    val questionCard by viewModel.questionCard.collectAsState()
     LaunchedEffect(viewModel) { viewModel.loadIfNeeded() }
 
     HomeScreen(
         state = state,
         selectedTab = selectedTab,
         isRecordMenuExpanded = isRecordMenuExpanded,
+        sheetQuestion = questionCard.toSheetState(viewModel.partnerName),
         onRetry = viewModel::load,
         onNotificationTap = onNotificationTap,
         onMenuTap = onMenuTap,
@@ -90,11 +101,21 @@ fun HomeRoute(
                 onRecordAction(action)
             }
         },
+        onQuestionAction = {
+            viewModel.selectQuestionAction()?.let(onQuestionAction)
+        },
         onHighlightTap = {
             viewModel.consumeHighlight()?.let(onHighlightTap)
         },
     )
 }
+
+private fun TodayQuestionCardState.toSheetState(partnerName: String): RecordSheetQuestionState =
+    when (this) {
+        TodayQuestionCardState.Loading -> RecordSheetQuestionState.Loading
+        TodayQuestionCardState.Hidden -> RecordSheetQuestionState.Hidden
+        is TodayQuestionCardState.Loaded -> RecordSheetQuestionState.Loaded(question.card(partnerName))
+    }
 
 @Composable
 fun HomeScreen(
@@ -102,12 +123,14 @@ fun HomeScreen(
     selectedTab: BottomNavTab,
     onRetry: () -> Unit,
     isRecordMenuExpanded: Boolean = false,
+    sheetQuestion: RecordSheetQuestionState = RecordSheetQuestionState.Hidden,
     onNotificationTap: () -> Unit = {},
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
     onFabTap: () -> Unit = {},
     onCloseRecordMenu: (HomeRecordMenuCloseMethod) -> Unit = {},
     onRecordAction: (HomeRecordAction) -> Unit = {},
+    onQuestionAction: () -> Unit = {},
     onHighlightTap: () -> Unit = {},
 ) {
     val unreadCount = (state as? HomeUiState.Loaded)?.summary?.unreadNotificationCount ?: 0
@@ -156,7 +179,7 @@ fun HomeScreen(
         }
 
         BackHandler(enabled = isRecordMenuExpanded) {
-            onCloseRecordMenu(HomeRecordMenuCloseMethod.Dim)
+            onCloseRecordMenu(HomeRecordMenuCloseMethod.Back)
         }
 
         AnimatedVisibility(
@@ -164,98 +187,87 @@ fun HomeScreen(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            HomeRecordSpeedDialOverlay(
-                onDismiss = onCloseRecordMenu,
-                onSelectAction = onRecordAction,
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Tokens.colorBgDim)
+                        .semantics { contentDescription = "남기기 시트 닫기" }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onCloseRecordMenu(HomeRecordMenuCloseMethod.Dim) },
+                        ),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isRecordMenuExpanded,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            HomeRecordSheet(
+                question = sheetQuestion,
+                onDragClose = { onCloseRecordMenu(HomeRecordMenuCloseMethod.Drag) },
+                onQuestionAction = onQuestionAction,
+                onRecordAction = onRecordAction,
             )
         }
     }
 }
 
 @Composable
-private fun HomeRecordSpeedDialOverlay(
-    onDismiss: (HomeRecordMenuCloseMethod) -> Unit,
-    onSelectAction: (HomeRecordAction) -> Unit,
+private fun HomeRecordSheet(
+    question: RecordSheetQuestionState,
+    onDragClose: () -> Unit,
+    onQuestionAction: () -> Unit,
+    onRecordAction: (HomeRecordAction) -> Unit,
 ) {
-    Box(
+    val density = LocalDensity.current
+    val closeThresholdPx = with(density) { 80.dp.toPx() }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val animatedOffset by animateFloatAsState(targetValue = dragOffset, label = "recordSheetDrag")
+    val items = remember { HomeRecordAction.entries.map { it.toSheetItem() } }
+
+    RecordSheet(
+        question = question,
+        items = items,
+        onQuestionAction = onQuestionAction,
+        onSelectItem = { item ->
+            HomeRecordAction.entries.firstOrNull { it.analyticsValue == item.id }?.let(onRecordAction)
+        },
         modifier =
             Modifier
-                .fillMaxSize()
-                .background(Tokens.colorBgDim)
-                .semantics { contentDescription = "기록 메뉴 닫기" }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = { onDismiss(HomeRecordMenuCloseMethod.Dim) },
+                .offset { IntOffset(0, animatedOffset.roundToInt()) }
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+                    onDragStopped = { velocity ->
+                        // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
+                        if (dragOffset > closeThresholdPx || velocity > 1500f) onDragClose()
+                        dragOffset = 0f
+                    },
                 ),
-        contentAlignment = Alignment.BottomEnd,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .navigationBarsPadding()
-                    .padding(end = Tokens.spacingCompact, bottom = Tokens.spacingSm),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Tokens.spacingCompact),
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Tokens.spacingSm),
-            ) {
-                HomeRecordAction.entries.forEach { action ->
-                    val (iconRes, iconWidth, iconHeight) =
-                        when (action) {
-                            HomeRecordAction.Question -> Triple(R.drawable.ic_record_question, 30.dp, 27.dp)
-                            HomeRecordAction.Write -> Triple(R.drawable.ic_record_write, 28.dp, 28.dp)
-                            HomeRecordAction.Doodle -> Triple(R.drawable.ic_record_doodle, 28.dp, 28.dp)
-                            HomeRecordAction.Camera -> Triple(R.drawable.ic_record_camera, 32.dp, 32.dp)
-                        }
+    )
+}
 
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(60.dp)
-                                .shadow(
-                                    elevation = 4.dp,
-                                    shape = CircleShape,
-                                    ambientColor = Tokens.colorShadowFab,
-                                    spotColor = Tokens.colorShadowFab,
-                                ).clip(CircleShape)
-                                .background(Tokens.colorBgSubtle)
-                                .semantics { contentDescription = action.contentDescription }
-                                .clickable(role = Role.Button) { onSelectAction(action) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(id = iconRes),
-                            contentDescription = null,
-                            tint = Tokens.colorIconPrimary,
-                            modifier = Modifier.size(width = iconWidth, height = iconHeight),
-                        )
-                    }
-                }
-            }
-
-            Box(
-                modifier =
-                    Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(Tokens.colorBgInverse)
-                        .semantics { contentDescription = "기록 메뉴 닫기" }
-                        .clickable(role = Role.Button) { onDismiss(HomeRecordMenuCloseMethod.Chevron) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_down),
-                    contentDescription = null,
-                    tint = Tokens.colorIconInverse,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+private fun HomeRecordAction.toSheetItem(): RecordSheetItem {
+    val (iconRes, iconSize) =
+        when (this) {
+            HomeRecordAction.Photo -> R.drawable.ic_record_camera to 32.dp
+            HomeRecordAction.Doodle -> R.drawable.ic_record_doodle to 28.dp
+            HomeRecordAction.Text -> R.drawable.ic_record_write to 24.dp
+            HomeRecordAction.Voice -> R.drawable.ic_record_voice to 28.dp
         }
-    }
+    return RecordSheetItem(
+        id = analyticsValue,
+        title = title,
+        iconRes = iconRes,
+        iconSize = iconSize,
+        accessibilityLabel = contentDescription,
+    )
 }
 
 @Composable

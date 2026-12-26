@@ -11,10 +11,15 @@ import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.meonjaldan.couple.core.designsystem.CoupleTheme
+import com.meonjaldan.couple.core.network.ApiServices
 import com.meonjaldan.couple.feature.home.AnalyticsTracker
+import com.meonjaldan.couple.feature.home.ApiTodayQuestionFetcher
 import com.meonjaldan.couple.feature.home.HomeRoute
 import com.meonjaldan.couple.feature.home.HomeViewModel
 import com.meonjaldan.couple.feature.home.PreviewHomeFetcher
+import com.meonjaldan.couple.feature.home.TodayQuestionFetcher
+import com.meonjaldan.couple.feature.home.UnavailableTodayQuestionFetcher
+import java.util.UUID
 
 private object AppContainer {
     @Volatile
@@ -25,6 +30,18 @@ private object AppContainer {
             tracker ?: MixpanelAnalyticsTracker(appContext.applicationContext, BuildConfig.MIXPANEL_TOKEN)
                 .also { tracker = it }
         }
+
+    private val apiServices by lazy { ApiServices(BuildConfig.API_BASE_URL) }
+
+    /** 로그인 전에는 빌드 설정의 개발 사용자로 오늘의 질문을 부른다(ADR 0008). */
+    fun todayQuestionFetcher(): TodayQuestionFetcher {
+        val userId = runCatching { UUID.fromString(BuildConfig.DEV_USER_ID) }.getOrNull()
+        return if (userId != null) {
+            ApiTodayQuestionFetcher(apiServices.question, userId)
+        } else {
+            UnavailableTodayQuestionFetcher
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -34,6 +51,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(
                     fetcher = PreviewHomeFetcher(),
+                    questionFetcher = AppContainer.todayQuestionFetcher(),
                     analytics = AppContainer.analyticsTracker(applicationContext),
                 ) as T
         }

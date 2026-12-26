@@ -31,6 +31,7 @@ apps/android/
 | `pnpm nx run android:build`  | 디버그 APK 빌드         |
 
 - 에뮬레이터에서 로컬 백엔드는 `http://10.0.2.2:3000/` (`app/build.gradle.kts`의 `API_BASE_URL`).
+- 로그인 전 임시 사용자 ID는 `BuildConfig.DEV_USER_ID`로 넣는다. debug는 개발 시드 사용자, release는 비워 둔다([ADR 0008](../../docs/adr/0008-temporary-user-header.md)).
 - compileSdk는 Compose 요구에 맞춰 37.2다. 부족한 SDK는 첫 빌드 때 자동으로 받는다.
 
 ## 테스트

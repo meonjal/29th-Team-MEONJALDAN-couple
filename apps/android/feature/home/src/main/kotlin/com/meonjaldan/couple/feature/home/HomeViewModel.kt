@@ -19,17 +19,21 @@ enum class HomeRecordMenuCloseMethod(
     val analyticsValue: String,
 ) {
     Dim("dim"),
-    Chevron("chevron"),
+    Drag("drag"),
+    Back("back"),
 }
 
 enum class HomeRecordAction(
     val analyticsValue: String,
-    val contentDescription: String,
+    val title: String,
 ) {
-    Question("question", "오늘의 질문 기록"),
-    Write("write", "글쓰기"),
-    Doodle("doodle", "낙서하기"),
-    Camera("camera", "사진 찍기"),
+    Photo("photo", "사진"),
+    Doodle("doodle", "낙서"),
+    Text("text", "텍스트"),
+    Voice("voice", "음성"),
+    ;
+
+    val contentDescription: String get() = "$title 남기기"
 }
 
 data class HomeHighlight(
@@ -90,6 +94,7 @@ sealed interface HomeUiState {
 
 class HomeViewModel(
     private val fetcher: HomeFetcher,
+    private val questionFetcher: TodayQuestionFetcher = PreviewTodayQuestionFetcher(),
     private val analytics: AnalyticsTracker = NoopAnalyticsTracker,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
@@ -101,8 +106,16 @@ class HomeViewModel(
     private val _isRecordMenuExpanded = MutableStateFlow(false)
     val isRecordMenuExpanded: StateFlow<Boolean> = _isRecordMenuExpanded.asStateFlow()
 
+    private val _questionCard = MutableStateFlow<TodayQuestionCardState>(TodayQuestionCardState.Hidden)
+    val questionCard: StateFlow<TodayQuestionCardState> = _questionCard.asStateFlow()
+
+    /** 카드의 상대 이름. 홈 요약을 아직 못 받았으면 "상대"로 쓴다. */
+    val partnerName: String
+        get() = (_state.value as? HomeUiState.Loaded)?.summary?.partnerName ?: "상대"
+
     private var hasTrackedHomeViewed = false
     private var loadJob: Job? = null
+    private var questionJob: Job? = null
 
     fun loadIfNeeded() {
         if (_state.value is HomeUiState.Loaded || loadJob?.isActive == true) return
@@ -147,6 +160,7 @@ class HomeViewModel(
         )
     }
 
+    /** 시트를 열고 오늘의 질문을 다시 부른다. 실패하면 카드를 숨긴다. */
     fun tapFab(): Boolean {
         if (_isRecordMenuExpanded.value) return false
         _isRecordMenuExpanded.value = true
@@ -154,10 +168,43 @@ class HomeViewModel(
             event = "home_fab_clicked",
             properties = mapOf("selected_tab" to _selectedTab.value.analyticsValue),
         )
+        loadTodayQuestion()
         return true
     }
 
-    fun closeRecordMenu(method: HomeRecordMenuCloseMethod = HomeRecordMenuCloseMethod.Chevron) {
+    private fun loadTodayQuestion() {
+        questionJob?.cancel()
+        _questionCard.value = TodayQuestionCardState.Loading
+        questionJob =
+            viewModelScope.launch {
+                _questionCard.value =
+                    try {
+                        TodayQuestionCardState.Loaded(questionFetcher.fetchTodayQuestion())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        TodayQuestionCardState.Hidden
+                    }
+            }
+    }
+
+    /** 카드 버튼. 시트를 닫고 할 일(답하기·콕 찌르기·보러가기)을 돌려준다. 카드가 없으면 null. */
+    fun selectQuestionAction(): TodayQuestionAction? {
+        if (!_isRecordMenuExpanded.value) return null
+        val question = (_questionCard.value as? TodayQuestionCardState.Loaded)?.question ?: return null
+        _isRecordMenuExpanded.value = false
+        analytics.track(
+            event = "today_question_card_clicked",
+            properties =
+                mapOf(
+                    "action" to question.action.analyticsValue,
+                    "question_number" to question.number.toString(),
+                ),
+        )
+        return question.action
+    }
+
+    fun closeRecordMenu(method: HomeRecordMenuCloseMethod) {
         if (!_isRecordMenuExpanded.value) return
         _isRecordMenuExpanded.value = false
         analytics.track(
