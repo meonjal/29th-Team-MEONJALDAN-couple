@@ -31,7 +31,7 @@
 - 상단 타이틀: MemomentKkukkukk `font-size.title`, `color.text.inverse`, 1줄 말줄임
 - 경과 시간: `color.status.success` 초록 점 + Pretendard Medium `font-size.label`, `color.text.inverse`
 - 안내 문구: Pretendard Regular `font-size.subhead`, `color.text.inverse`
-- 감정 버튼(4칸 균등): 원형 `64` 배경(`color.bg.call-button`, 선택 시 `color.bg.call-button-selected` + `color.border.success` 테두리), 이모지 `32`, 라벨 Pretendard Medium `font-size.caption` `color.text.inverse`
+- 감정 버튼(4칸 균등): 원형 `64` 배경(`color.bg.call-button`, 선택 시 `color.bg.call-button-selected` + `color.border.success` 테두리, `highlightedId`는 `color.border.brand` 테두리), 이모지 `32`, 라벨 Pretendard Medium `font-size.caption` `color.text.inverse`(선택 시 `color.status.success`)
 - 하단 닫기 버튼: `56` 원형 `color.status.danger`, `ic_close` `24`
 
 ## 접근성

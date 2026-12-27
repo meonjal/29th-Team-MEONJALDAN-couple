@@ -71,7 +71,6 @@ public enum Tokens {
     public static let colorTextSecondary = Color(red: 0.431, green: 0.431, blue: 0.463, opacity: 1)
     public static let colorTextTitle = Color(red: 0.322, green: 0.322, blue: 0.349, opacity: 1)
     public static let colorWhiteAlpha12 = Color(red: 1.000, green: 1.000, blue: 1.000, opacity: 0.12)
-    public static let colorWhiteAlpha20 = Color(red: 1.000, green: 1.000, blue: 1.000, opacity: 0.2)
     public static let fontSizeBody = CGFloat(16.00)
     public static let fontSizeCaption = CGFloat(12.00)
     public static let fontSizeDisplay = CGFloat(26.00)

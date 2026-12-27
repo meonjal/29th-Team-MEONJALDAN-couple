@@ -72,7 +72,6 @@ object Tokens {
   val colorTextSecondary = Color(0xff6e6e76)
   val colorTextTitle = Color(0xff525259)
   val colorWhiteAlpha12 = Color(0x1fffffff)
-  val colorWhiteAlpha20 = Color(0x33ffffff)
   val fontSizeBody = 16.sp
   val fontSizeCaption = 12.sp
   val fontSizeDisplay = 26.sp
