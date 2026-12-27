@@ -9,5 +9,8 @@ export abstract class EmotionCommandPort {
 
   abstract insert(emotion: Emotion): Promise<void>;
 
-  abstract updateReadAtIfUnread(emotionId: string, readAt: Date): Promise<void>;
+  abstract updateReadAtIfUnread(
+    emotionId: string,
+    readAt: Date,
+  ): Promise<boolean>;
 }

@@ -33,10 +33,15 @@ export class EmotionCommandAdapter implements EmotionCommandPort {
     await this.host.tx.insert(emotions).values(EmotionMapper.toEntity(emotion));
   }
 
-  async updateReadAtIfUnread(emotionId: string, readAt: Date): Promise<void> {
-    await this.host.tx
+  async updateReadAtIfUnread(
+    emotionId: string,
+    readAt: Date,
+  ): Promise<boolean> {
+    const updated = await this.host.tx
       .update(emotions)
       .set({ readAt })
-      .where(and(eq(emotions.id, emotionId), isNull(emotions.readAt)));
+      .where(and(eq(emotions.id, emotionId), isNull(emotions.readAt)))
+      .returning({ id: emotions.id });
+    return updated.length > 0;
   }
 }

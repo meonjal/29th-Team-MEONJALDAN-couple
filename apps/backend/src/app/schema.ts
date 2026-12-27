@@ -4,6 +4,7 @@ import {
   bigint,
   check,
   date,
+  index,
   primaryKey,
   text,
   timestamp,
@@ -104,6 +105,16 @@ export const emotions = pgTable(
     check(
       'emotions_type_check',
       sql`${t.type} IN ('LOVE', 'MISS_YOU', 'SORRY', 'UPSET')`,
+    ),
+    index('emotions_couple_receiver_created_at_idx').on(
+      t.coupleId,
+      t.receiverId,
+      t.createdAt.desc(),
+    ),
+    index('emotions_couple_sender_created_at_idx').on(
+      t.coupleId,
+      t.senderId,
+      t.createdAt.desc(),
     ),
   ],
 );

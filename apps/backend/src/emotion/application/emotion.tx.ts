@@ -58,7 +58,18 @@ export class EmotionTx {
     );
     if (!existing) throw new EmotionNotFound();
     if (existing.readAt !== null) return existing;
-    await this.commands.updateReadAtIfUnread(existing.id, params.now);
+    const updated = await this.commands.updateReadAtIfUnread(
+      existing.id,
+      params.now,
+    );
+    if (!updated) {
+      const reloaded = await this.commands.findByIdForReceiver(
+        params.emotionId,
+        params.coupleId,
+        params.receiverId,
+      );
+      if (reloaded) return reloaded;
+    }
     return existing.markRead(params.now);
   }
 }

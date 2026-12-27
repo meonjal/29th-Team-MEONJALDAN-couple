@@ -1,6 +1,8 @@
-import type { EmotionType } from './emotion-type';
+import { EMOTION_TYPES, type EmotionType } from './emotion-type';
 
 export const EMOTION_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+export class InvalidEmotion extends Error {}
 
 export interface EmotionProps {
   id: string;
@@ -25,6 +27,26 @@ export class Emotion {
     replyToId?: string | null;
     createdAt: Date;
   }): Emotion {
+    if (
+      !params.id.trim() ||
+      !params.coupleId.trim() ||
+      !params.senderId.trim() ||
+      !params.receiverId.trim()
+    ) {
+      throw new InvalidEmotion('감정 식별자와 사용자 정보가 필요합니다.');
+    }
+    if (params.senderId === params.receiverId) {
+      throw new InvalidEmotion('자신에게는 감정을 보낼 수 없습니다.');
+    }
+    if (!EMOTION_TYPES.includes(params.type)) {
+      throw new InvalidEmotion('지원하지 않는 감정 유형입니다.');
+    }
+    if (
+      !(params.createdAt instanceof Date) ||
+      Number.isNaN(params.createdAt.getTime())
+    ) {
+      throw new InvalidEmotion('생성 시각이 올바르지 않습니다.');
+    }
     return new Emotion({
       id: params.id,
       coupleId: params.coupleId,

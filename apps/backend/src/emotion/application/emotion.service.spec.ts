@@ -1,6 +1,6 @@
 import { Emotion, EMOTION_EXPIRY_MS } from '../domain/emotion';
 import { EmotionService } from './emotion.service';
-import type { EmotionTx } from './emotion.tx';
+import { EmotionTx } from './emotion.tx';
 import {
   EmotionCoupleNotFound,
   EmotionPartnerNotFound,
@@ -10,6 +10,12 @@ import {
   SendEmotionCommand,
 } from './index';
 import type { EmotionQueryPort } from './outbound/emotion-query.port';
+
+jest.mock('@nestjs-cls/transactional', () => ({
+  Transactional:
+    () => (_target: unknown, _key: string, desc: PropertyDescriptor) =>
+      desc,
+}));
 
 const COUPLE = '0b6f5a52-7c1e-4d3a-9a8b-1c2d3e4f5a6b';
 const ME = '6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f';
@@ -22,11 +28,18 @@ function createMocks() {
     findLatestReceived: jest.fn(),
     findLatestSent: jest.fn(),
   };
-  const tx = {
-    send: jest.fn(),
-    markRead: jest.fn(),
-  } as unknown as jest.Mocked<EmotionTx>;
-  return { queries, tx, service: new EmotionService(tx, queries) };
+  const tx = new EmotionTx({
+    findByIdForReceiver: jest.fn(),
+    insert: jest.fn(),
+    updateReadAtIfUnread: jest.fn(),
+  });
+  const sendSpy = jest.spyOn(tx, 'send');
+  const markReadSpy = jest.spyOn(tx, 'markRead');
+  return {
+    queries,
+    tx: { send: sendSpy, markRead: markReadSpy },
+    service: new EmotionService(tx, queries),
+  };
 }
 
 describe('EmotionService', () => {

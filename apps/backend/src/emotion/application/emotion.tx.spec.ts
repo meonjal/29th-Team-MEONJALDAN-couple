@@ -18,7 +18,7 @@ function createFakeCommands(): jest.Mocked<EmotionCommandPort> {
   return {
     findByIdForReceiver: jest.fn(),
     insert: jest.fn(),
-    updateReadAtIfUnread: jest.fn(),
+    updateReadAtIfUnread: jest.fn().mockResolvedValue(true),
   };
 }
 
@@ -74,6 +74,34 @@ describe('EmotionTx', () => {
     expect(commands.insert).toHaveBeenCalledWith(reply);
   });
 
+  it('이미 읽힌 원본 감정에 replyToId로 답장할 때는 updateReadAtIfUnread를 건너뛴다', async () => {
+    const commands = createFakeCommands();
+    const alreadyRead = Emotion.create({
+      id: ORIGINAL_ID,
+      coupleId: COUPLE,
+      senderId: PARTNER,
+      receiverId: ME,
+      type: 'MISS_YOU',
+      createdAt: new Date('2026-12-27T09:00:00.000Z'),
+    }).markRead(new Date('2026-12-27T09:30:00.000Z'));
+    commands.findByIdForReceiver.mockResolvedValue(alreadyRead);
+    const tx = new EmotionTx(commands);
+    const now = new Date('2026-12-27T10:00:00.000Z');
+
+    const reply = await tx.send({
+      coupleId: COUPLE,
+      senderId: ME,
+      receiverId: PARTNER,
+      type: 'LOVE',
+      replyToId: ORIGINAL_ID,
+      now,
+    });
+
+    expect(reply.replyToId).toBe(ORIGINAL_ID);
+    expect(commands.updateReadAtIfUnread).not.toHaveBeenCalled();
+    expect(commands.insert).toHaveBeenCalledWith(reply);
+  });
+
   it('replyToId 대상이 없거나 내 수신 감정이 아니면 EmotionNotFound', async () => {
     const commands = createFakeCommands();
     commands.findByIdForReceiver.mockResolvedValue(null);
@@ -125,6 +153,35 @@ describe('EmotionTx', () => {
     });
     expect(readTwice.readAt).toEqual(firstNow);
     expect(commands.updateReadAtIfUnread).toHaveBeenCalledTimes(1);
+  });
+
+  it('markRead 동시 요청으로 0행이 갱신되면 DB의 기존 readAt을 다시 읽어 반환한다', async () => {
+    const commands = createFakeCommands();
+    const unread = Emotion.create({
+      id: ORIGINAL_ID,
+      coupleId: COUPLE,
+      senderId: PARTNER,
+      receiverId: ME,
+      type: 'SORRY',
+      createdAt: new Date('2026-12-27T09:00:00.000Z'),
+    });
+    const concurrentReadAt = new Date('2026-12-27T09:59:59.000Z');
+    const alreadyReadInDb = unread.markRead(concurrentReadAt);
+    commands.findByIdForReceiver
+      .mockResolvedValueOnce(unread)
+      .mockResolvedValueOnce(alreadyReadInDb);
+    commands.updateReadAtIfUnread.mockResolvedValueOnce(false);
+    const tx = new EmotionTx(commands);
+
+    const result = await tx.markRead({
+      emotionId: ORIGINAL_ID,
+      coupleId: COUPLE,
+      receiverId: ME,
+      now: new Date('2026-12-27T10:00:00.000Z'),
+    });
+
+    expect(result.readAt).toEqual(concurrentReadAt);
+    expect(commands.findByIdForReceiver).toHaveBeenCalledTimes(2);
   });
 
   it('markRead 대상이 없으면 EmotionNotFound', async () => {

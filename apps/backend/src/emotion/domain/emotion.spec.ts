@@ -1,4 +1,9 @@
-import { Emotion, EMOTION_EXPIRY_MS, emotionExpiryCutoff } from './emotion';
+import {
+  Emotion,
+  EMOTION_EXPIRY_MS,
+  emotionExpiryCutoff,
+  InvalidEmotion,
+} from './emotion';
 
 describe('Emotion', () => {
   const base = {
@@ -38,5 +43,15 @@ describe('Emotion', () => {
     const readTwice = readOnce.markRead(secondRead);
     expect(readTwice).toBe(readOnce);
     expect(readTwice.readAt).toEqual(firstRead);
+  });
+
+  it('senderId와 receiverId가 같거나 필수 값이 비어 있으면 InvalidEmotion을 던진다', () => {
+    expect(() =>
+      Emotion.create({ ...base, receiverId: base.senderId }),
+    ).toThrow(InvalidEmotion);
+    expect(() => Emotion.create({ ...base, id: ' ' })).toThrow(InvalidEmotion);
+    expect(() =>
+      Emotion.create({ ...base, createdAt: new Date('invalid') }),
+    ).toThrow(InvalidEmotion);
   });
 });
