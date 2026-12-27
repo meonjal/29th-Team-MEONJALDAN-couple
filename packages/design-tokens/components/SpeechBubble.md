@@ -4,8 +4,10 @@
 
 ## 인터페이스
 
-- **iOS**: `SpeechBubble(message: String, ctaLabel: String, onCtaTap: @escaping () -> Void)`
-- **Android**: `SpeechBubble(message: String, ctaLabel: String, onCtaTap: () -> Unit, modifier: Modifier = Modifier, ctaEnabled: Boolean = true)`
+- **iOS**: `SpeechBubble(message: String, ctaLabel: String? = nil, onCtaTap: (() -> Void)? = nil)`
+- **Android**: `SpeechBubble(message: String, ctaLabel: String? = null, onCtaTap: (() -> Unit)? = null, modifier: Modifier = Modifier, ctaEnabled: Boolean = true)`
+
+`ctaLabel`이 `nil`/`null`이면 CTA 버튼을 그리지 않고 본문만 표시한다(`home/emotion_replied` 등).
 
 ## 디자인 토큰 및 레이아웃 (Figma `403:1442` / `403:1443`)
 

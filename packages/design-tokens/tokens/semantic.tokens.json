@@ -25,6 +25,18 @@
       },
       "dim": {
         "$value": "{color.black.alpha45}"
+      },
+      "call-overlay": {
+        "$value": "{color.neutral.alpha94}"
+      },
+      "call-button": {
+        "$value": "{color.white.alpha12}"
+      },
+      "call-button-selected": {
+        "$value": "{color.green.alpha20}"
+      },
+      "toast": {
+        "$value": "{color.neutral.900}"
       }
     },
     "background": {
@@ -72,6 +84,17 @@
     "border": {
       "brand": {
         "$value": "{color.sky.500}"
+      },
+      "success": {
+        "$value": "{color.green.500}"
+      }
+    },
+    "status": {
+      "success": {
+        "$value": "{color.green.500}"
+      },
+      "danger": {
+        "$value": "{color.red.500}"
       }
     },
     "badge": {
