@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -151,6 +152,7 @@ class HomeEmotionTest {
             assertEquals(EmotionCallState.ReceivedCall(unread), vm.emotionCallState.value)
             assertEquals(listOf(unread.id), repo.readIds)
             assertNull(vm.unreadReceivedEmotion)
+            assertEquals("emotion_call_opened" to mapOf("mode" to "received"), tracker.entries.last())
 
             vm.sendEmotionFromCall(EmotionType.MISS_YOU)
             advanceUntilIdle()
@@ -194,6 +196,77 @@ class HomeEmotionTest {
             )
             assertEquals("서준에게 '보고싶어'를 보냈어요", vm.toast.value?.message)
             assertEquals(CoupleToastStyle.Success, vm.toast.value?.style)
+            assertEquals(unread.id, repo.sentCalls.first().second)
+            assertEquals(
+                "emotion_sent" to
+                    mapOf(
+                        "emotion_type" to "miss_you",
+                        "source" to "reply_sheet",
+                        "is_same_as_received" to "true",
+                    ),
+                tracker.entries.last(),
+            )
+        }
+
+    @Test
+    fun `답장 시트 전송 실패 시 시트를 유지하고 에러 토스트와 실패 이벤트를 기록한다`() =
+        runTest {
+            val unread = makeUnread(EmotionType.LOVE)
+            val repo =
+                StubEmotionRepository(
+                    latestProvider = { LatestEmotions(unread, null) },
+                    sendHandler = { _, _ -> throw IllegalStateException("fail") },
+                )
+            val tracker = RecordingTracker()
+            val vm = HomeViewModel(PreviewHomeFetcher(), emotionRepository = repo, analytics = tracker)
+            vm.load()
+            advanceUntilIdle()
+
+            vm.openEmotionReplySheet()
+            vm.sendEmotionFromReplySheet(EmotionType.SORRY)
+            advanceUntilIdle()
+
+            assertTrue(vm.isEmotionReplySheetPresented.value)
+            assertEquals(unread.id, vm.unreadReceivedEmotion?.id)
+            assertEquals(CoupleToastStyle.Error, vm.toast.value?.style)
+            assertEquals("마음을 보내지 못했어요. 다시 시도해 주세요.", vm.toast.value?.message)
+            assertEquals(
+                "emotion_send_failed" to mapOf("emotion_type" to "sorry", "source" to "reply_sheet"),
+                tracker.entries.last(),
+            )
+        }
+
+    @Test
+    fun `답장 시트 전송 중 중복 탭은 무시된다`() =
+        runTest {
+            val unread = makeUnread(EmotionType.MISS_YOU)
+            val repo =
+                StubEmotionRepository(
+                    latestProvider = { LatestEmotions(unread, null) },
+                    sendHandler = { type, replyToId ->
+                        delay(100)
+                        EmotionItem(
+                            id = UUID.randomUUID(),
+                            type = type,
+                            senderId = UUID.randomUUID(),
+                            replyToId = replyToId,
+                            createdAt = OffsetDateTime.now(),
+                            readAt = null,
+                        )
+                    },
+                )
+            val vm = HomeViewModel(PreviewHomeFetcher(), emotionRepository = repo)
+            vm.load()
+            advanceUntilIdle()
+            vm.openEmotionReplySheet()
+
+            vm.sendEmotionFromReplySheet(EmotionType.MISS_YOU)
+            vm.sendEmotionFromReplySheet(EmotionType.LOVE)
+            advanceUntilIdle()
+
+            assertEquals(1, repo.sentCalls.size)
+            assertEquals(EmotionType.MISS_YOU, repo.sentCalls.first().first)
+            assertEquals(unread.id, repo.sentCalls.first().second)
         }
 
     @Test
@@ -281,5 +354,89 @@ class HomeEmotionTest {
 
             assertEquals(1, repo.sentCalls.size)
             assertEquals(EmotionType.LOVE, repo.sentCalls.first().first)
+        }
+
+    @Test
+    fun `전송 중 통화 오버레이를 닫으면 응답이 도착해도 다시 열리지 않는다`() =
+        runTest {
+            val repo =
+                StubEmotionRepository(
+                    sendHandler = { type, replyToId ->
+                        delay(100)
+                        EmotionItem(
+                            id = UUID.randomUUID(),
+                            type = type,
+                            senderId = UUID.randomUUID(),
+                            replyToId = replyToId,
+                            createdAt = OffsetDateTime.now(),
+                            readAt = null,
+                        )
+                    },
+                )
+            val vm = HomeViewModel(PreviewHomeFetcher(), emotionRepository = repo)
+            vm.load()
+            advanceUntilIdle()
+            vm.openEmotionCall()
+
+            vm.sendEmotionFromCall(EmotionType.LOVE)
+            vm.closeEmotionCall(EmotionCallCloseMethod.Button)
+            advanceUntilIdle()
+
+            assertEquals(EmotionCallState.Closed, vm.emotionCallState.value)
+            assertEquals(EmotionType.LOVE, vm.latestSentEmotion.value?.type)
+        }
+
+    @Test
+    fun `미전송 상태로 통화 오버레이를 닫으면 did_send false가 기록된다`() =
+        runTest {
+            val repo = StubEmotionRepository()
+            val tracker = RecordingTracker()
+            val vm = HomeViewModel(PreviewHomeFetcher(), emotionRepository = repo, analytics = tracker)
+            vm.load()
+            advanceUntilIdle()
+
+            vm.openEmotionCall()
+            vm.closeEmotionCall(EmotionCallCloseMethod.Button)
+
+            assertEquals(EmotionCallState.Closed, vm.emotionCallState.value)
+            assertEquals(
+                "emotion_call_closed" to mapOf("close_method" to "button", "did_send" to "false"),
+                tracker.entries.last(),
+            )
+        }
+
+    @Test
+    fun `displayLabel은 상대가 보낸 감정과 같을 때만 나도 접두사를 붙인다`() {
+        assertEquals("나도 보고싶어", EmotionType.MISS_YOU.displayLabel(EmotionType.MISS_YOU))
+        assertEquals("사랑해", EmotionType.LOVE.displayLabel(EmotionType.MISS_YOU))
+        assertEquals("미안해", EmotionType.SORRY.displayLabel(null))
+    }
+
+    @Test
+    fun `load 재호출로 이전 감정 조회 코루틴이 취소되면 이전 결과가 상태를 덮어쓰지 않는다`() =
+        runTest {
+            var calls = 0
+            val repo =
+                StubEmotionRepository(
+                    latestProvider = {
+                        calls += 1
+                        if (calls == 1) {
+                            delay(200)
+                            LatestEmotions(makeUnread(EmotionType.SORRY), null)
+                        } else {
+                            LatestEmotions(makeUnread(EmotionType.LOVE), null)
+                        }
+                    },
+                )
+            val tracker = RecordingTracker()
+            val vm = HomeViewModel(PreviewHomeFetcher(), emotionRepository = repo, analytics = tracker)
+
+            vm.load()
+            runCurrent()
+            vm.load()
+            advanceUntilIdle()
+
+            assertEquals(EmotionType.LOVE, vm.unreadReceivedEmotion?.type)
+            assertEquals(1, tracker.entries.count { it.first == "home_viewed" })
         }
 }

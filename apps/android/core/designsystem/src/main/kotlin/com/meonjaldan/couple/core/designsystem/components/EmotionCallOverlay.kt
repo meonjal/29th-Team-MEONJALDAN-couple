@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,12 +40,14 @@ import com.meonjaldan.couple.core.designsystem.generated.Tokens
 import com.meonjaldan.couple.core.designsystem.rememberCoupleFontFamily
 
 /** 명세: packages/design-tokens/components/EmotionCallOverlay.md */
-data class EmotionCallOption(
+data class EmotionOption(
     val id: String,
     val label: String,
     @param:DrawableRes val iconRes: Int,
     val accessibilityLabel: String,
 )
+
+typealias EmotionCallOption = EmotionOption
 
 @Composable
 fun EmotionCallOverlay(
@@ -52,11 +56,11 @@ fun EmotionCallOverlay(
     elapsedText: String,
     subtitle: String,
     bubbleText: String?,
-    options: List<EmotionCallOption>,
+    options: List<EmotionOption>,
     selectedId: String?,
     highlightedId: String?,
     isSending: Boolean,
-    onSelectOption: (EmotionCallOption) -> Unit,
+    onSelectOption: (EmotionOption) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,7 +73,11 @@ fun EmotionCallOverlay(
             modifier
                 .fillMaxSize()
                 .background(Tokens.colorBgCallOverlay)
-                .statusBarsPadding()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ).statusBarsPadding()
                 .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

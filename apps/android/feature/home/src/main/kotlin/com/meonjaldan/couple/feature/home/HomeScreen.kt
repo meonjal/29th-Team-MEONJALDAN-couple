@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,9 +56,8 @@ import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
 import com.meonjaldan.couple.core.designsystem.components.CharacterAvatar
 import com.meonjaldan.couple.core.designsystem.components.CoupleButton
 import com.meonjaldan.couple.core.designsystem.components.CoupleToast
-import com.meonjaldan.couple.core.designsystem.components.EmotionCallOption
 import com.meonjaldan.couple.core.designsystem.components.EmotionCallOverlay
-import com.meonjaldan.couple.core.designsystem.components.EmotionReplyOption
+import com.meonjaldan.couple.core.designsystem.components.EmotionOption
 import com.meonjaldan.couple.core.designsystem.components.EmotionReplySheet
 import com.meonjaldan.couple.core.designsystem.components.RecordSheet
 import com.meonjaldan.couple.core.designsystem.components.RecordSheetItem
@@ -170,7 +171,7 @@ fun HomeScreen(
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
     onFabTap: () -> Unit = {},
-    onCloseRecordMenu: (HomeRecordMenuCloseMethod) -> Unit = {},
+    onCloseRecordMenu: (HomeSheetCloseMethod) -> Unit = {},
     onRecordAction: (HomeRecordAction) -> Unit = {},
     onQuestionAction: () -> Unit = {},
     onHighlightTap: () -> Unit = {},
@@ -179,25 +180,12 @@ fun HomeScreen(
     onSendEmotionFromCall: (EmotionType) -> Unit = {},
     onCloseEmotionCall: (EmotionCallCloseMethod) -> Unit = {},
     onSendEmotionFromReplySheet: (EmotionType) -> Unit = {},
-    onCloseEmotionReplySheet: (HomeRecordMenuCloseMethod) -> Unit = {},
+    onCloseEmotionReplySheet: (HomeSheetCloseMethod) -> Unit = {},
 ) {
     val unreadCount = (state as? HomeUiState.Loaded)?.summary?.unreadNotificationCount ?: 0
     val loadedSummary = (state as? HomeUiState.Loaded)?.summary
     val partnerName = loadedSummary?.partnerName ?: "상대"
     val partnerAssetKey = loadedSummary?.partnerCharacterAssetKey ?: "character_partner"
-
-    var callElapsedSeconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(emotionCallState.isPresented) {
-        if (!emotionCallState.isPresented) {
-            callElapsedSeconds = 0
-        } else {
-            callElapsedSeconds = 0
-            while (true) {
-                delay(1000L)
-                callElapsedSeconds += 1
-            }
-        }
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -251,79 +239,58 @@ fun HomeScreen(
         }
 
         BackHandler(enabled = isEmotionReplySheetPresented && !emotionCallState.isPresented) {
-            onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Back)
+            onCloseEmotionReplySheet(HomeSheetCloseMethod.Back)
         }
 
         BackHandler(enabled = isRecordMenuExpanded && !isEmotionReplySheetPresented && !emotionCallState.isPresented) {
-            onCloseRecordMenu(HomeRecordMenuCloseMethod.Back)
+            onCloseRecordMenu(HomeSheetCloseMethod.Back)
         }
 
-        AnimatedVisibility(
+        HomeDraggableSheetOverlay(
             visible = isRecordMenuExpanded,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(Tokens.colorBgDim)
-                        .semantics { contentDescription = "남기기 시트 닫기" }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onCloseRecordMenu(HomeRecordMenuCloseMethod.Dim) },
-                        ),
-            )
-        }
-
-        AnimatedVisibility(
-            visible = isRecordMenuExpanded,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it }),
-        ) {
-            HomeRecordSheet(
+            dismissDescription = "남기기 시트 닫기",
+            dragLabel = "recordSheetDrag",
+            onDismiss = onCloseRecordMenu,
+        ) { sheetModifier ->
+            val items = remember { HomeRecordAction.entries.map { it.toSheetItem() } }
+            RecordSheet(
                 question = sheetQuestion,
-                onDragClose = { onCloseRecordMenu(HomeRecordMenuCloseMethod.Drag) },
+                items = items,
                 onQuestionAction = onQuestionAction,
-                onRecordAction = onRecordAction,
+                onSelectItem = { item ->
+                    HomeRecordAction.entries.firstOrNull { it.analyticsValue == item.id }?.let(onRecordAction)
+                },
+                modifier = sheetModifier,
             )
         }
 
-        AnimatedVisibility(
+        HomeDraggableSheetOverlay(
             visible = isEmotionReplySheetPresented,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(Tokens.colorBgDim)
-                        .semantics { contentDescription = "감정 답장 시트 닫기" }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Dim) },
-                        ),
-            )
-        }
-
-        AnimatedVisibility(
-            visible = isEmotionReplySheetPresented,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it }),
-        ) {
-            HomeEmotionReplySheet(
-                partnerName = partnerName,
-                receivedType = unreadEmotion?.type,
+            dismissDescription = "감정 답장 시트 닫기",
+            dragLabel = "emotionReplySheetDrag",
+            onDismiss = onCloseEmotionReplySheet,
+        ) { sheetModifier ->
+            val receivedType = unreadEmotion?.type
+            val options =
+                remember(receivedType) {
+                    EmotionType.entries.map { type ->
+                        EmotionOption(
+                            id = type.apiValue,
+                            label = type.displayLabel(receivedType),
+                            iconRes = type.iconRes,
+                            accessibilityLabel = type.accessibilityLabel,
+                        )
+                    }
+                }
+            EmotionReplySheet(
+                title = "${partnerName}에게 나도 마음 보내기",
+                options = options,
+                highlightedId = receivedType?.apiValue,
                 isSending = isSendingEmotion,
-                onDragClose = { onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Drag) },
-                onSelectEmotion = onSendEmotionFromReplySheet,
+                onSelectOption = { option ->
+                    EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSendEmotionFromReplySheet)
+                },
+                modifier = sheetModifier,
             )
         }
 
@@ -332,68 +299,20 @@ fun HomeScreen(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            val receivedType = (emotionCallState as? EmotionCallState.ReceivedCall)?.received?.type
-            val selectedType = (emotionCallState as? EmotionCallState.Sent)?.type
-            val subtitle =
-                when (emotionCallState) {
-                    is EmotionCallState.Sent -> {
-                        "${partnerName}에게 마음이 전해졌어요"
-                    }
-
-                    is EmotionCallState.ReceivedCall -> {
-                        "${partnerName}가 '${emotionCallState.received.type.label}'를 보냈어요"
-                    }
-
-                    EmotionCallState.Send, EmotionCallState.Closed -> {
-                        "${partnerName}에게 마음을 보내보세요"
-                    }
-                }
-            val bubbleText =
-                when (emotionCallState) {
-                    is EmotionCallState.Sent -> {
-                        "${emotionCallState.type.label} ${emotionCallState.type.emoji}"
-                    }
-
-                    is EmotionCallState.ReceivedCall -> {
-                        "${emotionCallState.received.type.label} ${emotionCallState.received.type.emoji}"
-                    }
-
-                    EmotionCallState.Send, EmotionCallState.Closed -> {
-                        null
-                    }
-                }
-            val options =
-                remember(receivedType) {
-                    EmotionType.entries.map { type ->
-                        EmotionCallOption(
-                            id = type.apiValue,
-                            label = type.displayLabel(receivedType),
-                            iconRes = type.iconRes,
-                            accessibilityLabel = type.accessibilityLabel,
-                        )
-                    }
-                }
-            val minutes = callElapsedSeconds / 60
-            val secs = callElapsedSeconds % 60
-            val elapsedText = "%02d : %02d".format(minutes, secs)
-
-            EmotionCallOverlay(
+            HomeEmotionCallOverlay(
                 partnerName = partnerName,
                 partnerAssetKey = partnerAssetKey,
-                elapsedText = elapsedText,
-                subtitle = subtitle,
-                bubbleText = bubbleText,
-                options = options,
-                selectedId = selectedType?.apiValue,
-                highlightedId = receivedType?.apiValue,
+                emotionCallState = emotionCallState,
                 isSending = isSendingEmotion,
-                onSelectOption = { option ->
-                    EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSendEmotionFromCall)
-                },
+                onSelectEmotion = onSendEmotionFromCall,
                 onClose = { onCloseEmotionCall(EmotionCallCloseMethod.Button) },
             )
         }
 
+        var lastToast by remember { mutableStateOf<HomeToast?>(null) }
+        if (toast != null) {
+            lastToast = toast
+        }
         AnimatedVisibility(
             visible = toast != null,
             modifier =
@@ -404,10 +323,10 @@ fun HomeScreen(
             enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
         ) {
-            if (toast != null) {
+            lastToast?.let { activeToast ->
                 CoupleToast(
-                    message = toast.message,
-                    style = toast.style,
+                    message = activeToast.message,
+                    style = activeToast.style,
                 )
             }
         }
@@ -415,72 +334,45 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeEmotionReplySheet(
-    partnerName: String,
-    receivedType: EmotionType?,
-    isSending: Boolean,
-    onDragClose: () -> Unit,
-    onSelectEmotion: (EmotionType) -> Unit,
+private fun BoxScope.HomeDraggableSheetOverlay(
+    visible: Boolean,
+    dismissDescription: String,
+    dragLabel: String,
+    onDismiss: (HomeSheetCloseMethod) -> Unit,
+    content: @Composable (Modifier) -> Unit,
 ) {
-    val density = LocalDensity.current
-    val closeThresholdPx = with(density) { 80.dp.toPx() }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    val animatedOffset by animateFloatAsState(targetValue = dragOffset, label = "emotionReplySheetDrag")
-    val options =
-        remember(receivedType) {
-            EmotionType.entries.map { type ->
-                EmotionReplyOption(
-                    id = type.apiValue,
-                    label = type.displayLabel(receivedType),
-                    iconRes = type.iconRes,
-                    accessibilityLabel = type.accessibilityLabel,
-                )
-            }
-        }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Tokens.colorBgDim)
+                    .semantics { contentDescription = dismissDescription }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onDismiss(HomeSheetCloseMethod.Dim) },
+                    ),
+        )
+    }
 
-    EmotionReplySheet(
-        title = "${partnerName}에게 나도 마음 보내기",
-        options = options,
-        highlightedId = receivedType?.apiValue,
-        isSending = isSending,
-        onSelectOption = { option ->
-            EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSelectEmotion)
-        },
-        modifier =
-            Modifier
-                .offset { IntOffset(0, animatedOffset.roundToInt()) }
-                .draggable(
-                    orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
-                    onDragStopped = { velocity ->
-                        if (dragOffset > closeThresholdPx || velocity > 1500f) onDragClose()
-                        dragOffset = 0f
-                    },
-                ),
-    )
-}
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.align(Alignment.BottomCenter),
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it }),
+    ) {
+        val density = LocalDensity.current
+        val closeThresholdPx = with(density) { 80.dp.toPx() }
+        var dragOffset by remember { mutableFloatStateOf(0f) }
+        val animatedOffset by animateFloatAsState(targetValue = dragOffset, label = dragLabel)
 
-@Composable
-private fun HomeRecordSheet(
-    question: RecordSheetQuestionState,
-    onDragClose: () -> Unit,
-    onQuestionAction: () -> Unit,
-    onRecordAction: (HomeRecordAction) -> Unit,
-) {
-    val density = LocalDensity.current
-    val closeThresholdPx = with(density) { 80.dp.toPx() }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    val animatedOffset by animateFloatAsState(targetValue = dragOffset, label = "recordSheetDrag")
-    val items = remember { HomeRecordAction.entries.map { it.toSheetItem() } }
-
-    RecordSheet(
-        question = question,
-        items = items,
-        onQuestionAction = onQuestionAction,
-        onSelectItem = { item ->
-            HomeRecordAction.entries.firstOrNull { it.analyticsValue == item.id }?.let(onRecordAction)
-        },
-        modifier =
+        content(
             Modifier
                 .offset { IntOffset(0, animatedOffset.roundToInt()) }
                 .draggable(
@@ -488,10 +380,93 @@ private fun HomeRecordSheet(
                     state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
                     onDragStopped = { velocity ->
                         // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
-                        if (dragOffset > closeThresholdPx || velocity > 1500f) onDragClose()
+                        if (dragOffset > closeThresholdPx || velocity > 1500f) {
+                            onDismiss(HomeSheetCloseMethod.Drag)
+                        }
                         dragOffset = 0f
                     },
                 ),
+        )
+    }
+}
+
+@Composable
+private fun HomeEmotionCallOverlay(
+    partnerName: String,
+    partnerAssetKey: String,
+    emotionCallState: EmotionCallState,
+    isSending: Boolean,
+    onSelectEmotion: (EmotionType) -> Unit,
+    onClose: () -> Unit,
+) {
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        elapsedSeconds = 0
+        while (true) {
+            delay(1000L)
+            elapsedSeconds += 1
+        }
+    }
+
+    val receivedType = (emotionCallState as? EmotionCallState.ReceivedCall)?.received?.type
+    val selectedType = (emotionCallState as? EmotionCallState.Sent)?.type
+    val subtitle =
+        when (emotionCallState) {
+            is EmotionCallState.Sent -> {
+                "${partnerName}에게 마음이 전해졌어요"
+            }
+
+            is EmotionCallState.ReceivedCall -> {
+                "${partnerName}가 '${emotionCallState.received.type.label}'를 보냈어요"
+            }
+
+            EmotionCallState.Send, EmotionCallState.Closed -> {
+                "${partnerName}에게 마음을 보내보세요"
+            }
+        }
+    val bubbleText =
+        when (emotionCallState) {
+            is EmotionCallState.Sent -> {
+                "${emotionCallState.type.label} ${emotionCallState.type.emoji}"
+            }
+
+            is EmotionCallState.ReceivedCall -> {
+                "${emotionCallState.received.type.label} ${emotionCallState.received.type.emoji}"
+            }
+
+            EmotionCallState.Send, EmotionCallState.Closed -> {
+                null
+            }
+        }
+    val options =
+        remember(receivedType) {
+            EmotionType.entries.map { type ->
+                EmotionOption(
+                    id = type.apiValue,
+                    label = type.displayLabel(receivedType),
+                    iconRes = type.iconRes,
+                    accessibilityLabel = type.accessibilityLabel,
+                )
+            }
+        }
+    val minutes = elapsedSeconds / 60
+    val secs = elapsedSeconds % 60
+    val elapsedText = "%02d : %02d".format(minutes, secs)
+
+    EmotionCallOverlay(
+        partnerName = partnerName,
+        partnerAssetKey = partnerAssetKey,
+        elapsedText = elapsedText,
+        subtitle = subtitle,
+        bubbleText = bubbleText,
+        options = options,
+        selectedId = selectedType?.apiValue,
+        highlightedId = receivedType?.apiValue,
+        isSending = isSending,
+        onSelectOption = { option ->
+            EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSelectEmotion)
+        },
+        onClose = onClose,
     )
 }
 

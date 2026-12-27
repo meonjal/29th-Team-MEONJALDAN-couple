@@ -16,13 +16,15 @@ enum class HomeHighlightType {
     HEART,
 }
 
-enum class HomeRecordMenuCloseMethod(
+enum class HomeSheetCloseMethod(
     val analyticsValue: String,
 ) {
     Dim("dim"),
     Drag("drag"),
     Back("back"),
 }
+
+typealias HomeRecordMenuCloseMethod = HomeSheetCloseMethod
 
 enum class HomeRecordAction(
     val analyticsValue: String,
@@ -163,6 +165,7 @@ class HomeViewModel(
 
     private var hasTrackedHomeViewed = false
     private var didSendInCurrentCall = false
+    private var callSessionGeneration = 0L
     private var loadJob: Job? = null
     private var questionJob: Job? = null
 
@@ -179,11 +182,15 @@ class HomeViewModel(
                 _state.value =
                     try {
                         val summary = fetcher.fetchHome()
-                        runCatching { emotionRepository.fetchLatestEmotions() }
-                            .onSuccess { latest ->
-                                _latestReceivedEmotion.value = latest.latestReceived
-                                _latestSentEmotion.value = latest.latestSent
-                            }
+                        try {
+                            val latest = emotionRepository.fetchLatestEmotions()
+                            _latestReceivedEmotion.value = latest.latestReceived
+                            _latestSentEmotion.value = latest.latestSent
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // 감정 조회가 실패해도 홈 본체는 정상 표시한다.
+                        }
                         if (!hasTrackedHomeViewed) {
                             hasTrackedHomeViewed = true
                             analytics.track(
@@ -296,6 +303,7 @@ class HomeViewModel(
     /** 좌상단 상대 캐릭터 카드 탭: 미확인 수신 감정이 있으면 ReceivedCall, 없으면 Send로 연다. */
     fun openEmotionCall() {
         if (_emotionCallState.value.isPresented) return
+        callSessionGeneration += 1L
         didSendInCurrentCall = false
         val unread = unreadReceivedEmotion
         if (unread != null) {
@@ -303,8 +311,16 @@ class HomeViewModel(
             analytics.track(event = "emotion_call_opened", properties = mapOf("mode" to "received"))
             _latestReceivedEmotion.value = unread.markedRead()
             viewModelScope.launch {
-                runCatching { emotionRepository.markEmotionRead(unread.id) }
-                    .onSuccess { updated -> _latestReceivedEmotion.value = updated }
+                try {
+                    val updated = emotionRepository.markEmotionRead(unread.id)
+                    if (_latestReceivedEmotion.value?.id == unread.id) {
+                        _latestReceivedEmotion.value = updated
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 읽음 처리 네트워크 실패는 로컬 낙관적 상태를 유지한다.
+                }
             }
         } else {
             _emotionCallState.value = EmotionCallState.Send
@@ -316,6 +332,7 @@ class HomeViewModel(
     fun sendEmotionFromCall(type: EmotionType) {
         val previousState = _emotionCallState.value
         if (!previousState.isPresented || _isSendingEmotion.value) return
+        val session = callSessionGeneration
         val receivedItem = (previousState as? EmotionCallState.ReceivedCall)?.received
         val source = if (receivedItem != null) EmotionSendSource.CallReply else EmotionSendSource.CallSend
         val isSameAsReceived = receivedItem?.type == type
@@ -325,11 +342,16 @@ class HomeViewModel(
             try {
                 val sent = emotionRepository.sendEmotion(type = type, replyToId = receivedItem?.id)
                 _latestSentEmotion.value = sent
-                if (receivedItem != null) {
+                if (receivedItem != null &&
+                    _latestReceivedEmotion.value?.id == receivedItem.id &&
+                    _latestReceivedEmotion.value?.isUnread == true
+                ) {
                     _latestReceivedEmotion.value = receivedItem.markedRead()
                 }
-                didSendInCurrentCall = true
-                _emotionCallState.value = EmotionCallState.Sent(type)
+                if (session == callSessionGeneration) {
+                    didSendInCurrentCall = true
+                    _emotionCallState.value = EmotionCallState.Sent(type)
+                }
                 analytics.track(
                     event = "emotion_sent",
                     properties =
@@ -342,7 +364,9 @@ class HomeViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _emotionCallState.value = previousState
+                if (session == callSessionGeneration) {
+                    _emotionCallState.value = previousState
+                }
                 _toast.value =
                     HomeToast(
                         message = "마음을 보내지 못했어요. 다시 시도해 주세요.",
@@ -364,6 +388,7 @@ class HomeViewModel(
 
     fun closeEmotionCall(method: EmotionCallCloseMethod) {
         if (!_emotionCallState.value.isPresented) return
+        callSessionGeneration += 1L
         val didSend = didSendInCurrentCall
         _emotionCallState.value = EmotionCallState.Closed
         didSendInCurrentCall = false
@@ -399,7 +424,11 @@ class HomeViewModel(
             try {
                 val sent = emotionRepository.sendEmotion(type = type, replyToId = unread.id)
                 _latestSentEmotion.value = sent
-                _latestReceivedEmotion.value = unread.markedRead()
+                if (_latestReceivedEmotion.value?.id == unread.id &&
+                    _latestReceivedEmotion.value?.isUnread == true
+                ) {
+                    _latestReceivedEmotion.value = unread.markedRead()
+                }
                 _isEmotionReplySheetPresented.value = false
                 _repliedEmotionBubbleText.value = "나도 '${type.label} ${type.emoji}' 보냈어!"
                 _toast.value =
@@ -438,7 +467,7 @@ class HomeViewModel(
         }
     }
 
-    fun closeEmotionReplySheet(method: HomeRecordMenuCloseMethod) {
+    fun closeEmotionReplySheet(method: HomeSheetCloseMethod) {
         if (!_isEmotionReplySheetPresented.value) return
         _isEmotionReplySheetPresented.value = false
         analytics.track(
