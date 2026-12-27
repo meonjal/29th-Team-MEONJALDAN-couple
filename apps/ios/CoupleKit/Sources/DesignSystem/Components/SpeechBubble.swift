@@ -3,13 +3,13 @@ import SwiftUI
 /// 명세: packages/design-tokens/components/SpeechBubble.md
 public struct SpeechBubble: View {
   private let message: String
-  private let ctaLabel: String
-  private let onCtaTap: () -> Void
+  private let ctaLabel: String?
+  private let onCtaTap: (() -> Void)?
 
   public init(
     message: String,
-    ctaLabel: String,
-    onCtaTap: @escaping () -> Void
+    ctaLabel: String? = nil,
+    onCtaTap: (() -> Void)? = nil
   ) {
     self.message = message
     self.ctaLabel = ctaLabel
@@ -31,20 +31,23 @@ public struct SpeechBubble: View {
           .foregroundStyle(Tokens.colorTextBubble)
           .lineLimit(1)
           .padding(.leading, Tokens.spacingSm)
+          .padding(.trailing, ctaLabel == nil ? Tokens.spacingSm : 0)
 
-        Button(action: onCtaTap) {
-          Text(ctaLabel)
-            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeLabel))
-            .foregroundStyle(Tokens.colorTextInverse)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, Tokens.spacingCompact)
-            .padding(.vertical, Tokens.spacingXs)
-            .frame(minWidth: 45, minHeight: 26)
-            .background(ctaShape.fill(Tokens.colorBgInverse))
-            .overlay(ctaShape.stroke(Tokens.colorBgInverse, lineWidth: 1))
+        if let ctaLabel {
+          Button(action: { onCtaTap?() }) {
+            Text(ctaLabel)
+              .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeLabel))
+              .foregroundStyle(Tokens.colorTextInverse)
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
+              .padding(.horizontal, Tokens.spacingCompact)
+              .padding(.vertical, Tokens.spacingXs)
+              .frame(minWidth: 45, minHeight: 26)
+              .background(ctaShape.fill(Tokens.colorBgInverse))
+              .overlay(ctaShape.stroke(Tokens.colorBgInverse, lineWidth: 1))
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
       }
       .padding(Tokens.spacingXs)
       .frame(minHeight: 34)

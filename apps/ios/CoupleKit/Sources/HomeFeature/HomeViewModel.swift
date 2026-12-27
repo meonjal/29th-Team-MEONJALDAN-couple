@@ -131,21 +131,55 @@ public final class HomeViewModel {
   public private(set) var selectedTab: BottomNavTab = .home
   public private(set) var isRecordMenuExpanded: Bool = false
   public private(set) var questionCard: TodayQuestionCardState = .hidden
+  public private(set) var latestReceivedEmotion: EmotionItem?
+  public private(set) var latestSentEmotion: EmotionItem?
+  public private(set) var emotionCallState: EmotionCallState = .closed
+  public private(set) var isEmotionReplySheetPresented: Bool = false
+  public private(set) var isSendingEmotion: Bool = false
+  public private(set) var repliedEmotionBubbleText: String?
+  public private(set) var toast: HomeToast?
   private let fetcher: HomeFetching
   private let questionFetcher: TodayQuestionFetching
+  private let emotionFetcher: EmotionFetching
   private let analytics: AnalyticsTracking
   private var hasTrackedHomeViewed = false
+  private var didSendInCurrentCall = false
   private var loadGeneration: UInt64 = 0
   private var questionGeneration: UInt64 = 0
 
   public init(
     fetcher: HomeFetching = PreviewHomeFetcher(),
     questionFetcher: TodayQuestionFetching = PreviewTodayQuestionFetcher(),
+    emotionFetcher: EmotionFetching = PreviewEmotionFetcher(),
     analytics: AnalyticsTracking = NoopAnalyticsTracker()
   ) {
     self.fetcher = fetcher
     self.questionFetcher = questionFetcher
+    self.emotionFetcher = emotionFetcher
     self.analytics = analytics
+  }
+
+  public var unreadReceivedEmotion: EmotionItem? {
+    guard let received = latestReceivedEmotion, received.isUnread else { return nil }
+    return received
+  }
+
+  /// 홈 중앙 말풍선 표시 우선순위: 미확인 수신 감정 > 방금 답장 완료 문구 > 기존 일기 하이라이트.
+  public var activeBubble: HomeBubbleContent? {
+    if let unread = unreadReceivedEmotion {
+      return .receivedEmotion(
+        unread,
+        message: "\(partnerName)가 '\(unread.type.label)'를 보냈어!",
+        ctaLabel: "나도 보내기"
+      )
+    }
+    if let repliedText = repliedEmotionBubbleText {
+      return .repliedEmotion(message: repliedText)
+    }
+    if case .loaded(let summary) = state, let highlight = summary.latestHighlight {
+      return .highlight(highlight)
+    }
+    return nil
   }
 
   /// 카드의 상대 이름. 홈 요약을 아직 못 받았으면 "상대"로 쓴다.
@@ -162,6 +196,11 @@ public final class HomeViewModel {
       let summary = try await fetcher.fetchHome()
       guard currentGeneration == loadGeneration, !Task.isCancelled else { return }
       state = .loaded(summary)
+      if let latest = try? await emotionFetcher.fetchLatestEmotions() {
+        guard currentGeneration == loadGeneration, !Task.isCancelled else { return }
+        latestReceivedEmotion = latest.latestReceived
+        latestSentEmotion = latest.latestSent
+      }
       if !hasTrackedHomeViewed {
         hasTrackedHomeViewed = true
         analytics.track(
@@ -270,5 +309,143 @@ public final class HomeViewModel {
       ]
     )
     return highlight
+  }
+
+  /// 좌상단 상대 캐릭터 카드 탭: 미확인 수신 감정이 있으면 receivedCall, 없으면 send로 연다.
+  public func openEmotionCall() async {
+    guard !emotionCallState.isPresented else { return }
+    didSendInCurrentCall = false
+    if let unread = unreadReceivedEmotion {
+      emotionCallState = .receivedCall(unread)
+      analytics.track(event: "emotion_call_opened", properties: ["mode": "received"])
+      latestReceivedEmotion = unread.markedRead()
+      if let updated = try? await emotionFetcher.markEmotionRead(id: unread.id) {
+        latestReceivedEmotion = updated
+      }
+    } else {
+      emotionCallState = .send
+      analytics.track(event: "emotion_call_opened", properties: ["mode": "send"])
+    }
+  }
+
+  /// 감정 통화 오버레이에서 감정 버튼을 눌렀을 때 전송한다. 요청 중 중복 탭은 무시한다.
+  public func sendEmotionFromCall(_ type: EmotionType) async {
+    guard emotionCallState.isPresented, !isSendingEmotion else { return }
+    let previousState = emotionCallState
+    let receivedItem: EmotionItem? =
+      if case .receivedCall(let item) = previousState { item } else { nil }
+    let source: EmotionSendSource = receivedItem != nil ? .callReply : .callSend
+    let isSameAsReceived = receivedItem?.type == type
+
+    isSendingEmotion = true
+    defer { isSendingEmotion = false }
+
+    do {
+      let sent = try await emotionFetcher.sendEmotion(type: type, replyToId: receivedItem?.id)
+      latestSentEmotion = sent
+      if let receivedItem {
+        latestReceivedEmotion = receivedItem.markedRead()
+      }
+      didSendInCurrentCall = true
+      emotionCallState = .sent(type)
+      analytics.track(
+        event: "emotion_sent",
+        properties: [
+          "emotion_type": type.analyticsValue,
+          "source": source.rawValue,
+          "is_same_as_received": isSameAsReceived ? "true" : "false",
+        ]
+      )
+    } catch is CancellationError {
+      return
+    } catch {
+      emotionCallState = previousState
+      toast = HomeToast(message: "마음을 보내지 못했어요. 다시 시도해 주세요.", style: .error)
+      analytics.track(
+        event: "emotion_send_failed",
+        properties: [
+          "emotion_type": type.analyticsValue,
+          "source": source.rawValue,
+        ]
+      )
+    }
+  }
+
+  public func closeEmotionCall(method: EmotionCallCloseMethod) {
+    guard emotionCallState.isPresented else { return }
+    let didSend = didSendInCurrentCall
+    emotionCallState = .closed
+    didSendInCurrentCall = false
+    analytics.track(
+      event: "emotion_call_closed",
+      properties: [
+        "close_method": method.rawValue,
+        "did_send": didSend ? "true" : "false",
+      ]
+    )
+  }
+
+  /// 홈 말풍선 `나도 보내기` 탭 시 답장 바텀시트를 연다.
+  public func openEmotionReplySheet() {
+    guard !isEmotionReplySheetPresented, let unread = unreadReceivedEmotion else { return }
+    isEmotionReplySheetPresented = true
+    analytics.track(
+      event: "emotion_reply_sheet_opened",
+      properties: ["received_emotion_type": unread.type.analyticsValue]
+    )
+  }
+
+  /// 답장 바텀시트에서 감정을 선택해 전송한다. 성공 시 시트를 닫고 배지 해제·말풍선·토스트를 갱신한다.
+  public func sendEmotionFromReplySheet(_ type: EmotionType) async {
+    guard isEmotionReplySheetPresented, !isSendingEmotion, let unread = unreadReceivedEmotion else {
+      return
+    }
+    let isSameAsReceived = unread.type == type
+    isSendingEmotion = true
+    defer { isSendingEmotion = false }
+
+    do {
+      let sent = try await emotionFetcher.sendEmotion(type: type, replyToId: unread.id)
+      latestSentEmotion = sent
+      latestReceivedEmotion = unread.markedRead()
+      isEmotionReplySheetPresented = false
+      repliedEmotionBubbleText = "나도 '\(type.label) \(type.emoji)' 보냈어!"
+      toast = HomeToast(
+        message: "\(partnerName)에게 '\(type.label)'를 보냈어요",
+        style: .success
+      )
+      analytics.track(
+        event: "emotion_sent",
+        properties: [
+          "emotion_type": type.analyticsValue,
+          "source": EmotionSendSource.replySheet.rawValue,
+          "is_same_as_received": isSameAsReceived ? "true" : "false",
+        ]
+      )
+    } catch is CancellationError {
+      return
+    } catch {
+      toast = HomeToast(message: "마음을 보내지 못했어요. 다시 시도해 주세요.", style: .error)
+      analytics.track(
+        event: "emotion_send_failed",
+        properties: [
+          "emotion_type": type.analyticsValue,
+          "source": EmotionSendSource.replySheet.rawValue,
+        ]
+      )
+    }
+  }
+
+  public func closeEmotionReplySheet(method: HomeRecordMenuCloseMethod) {
+    guard isEmotionReplySheetPresented else { return }
+    isEmotionReplySheetPresented = false
+    analytics.track(
+      event: "emotion_reply_sheet_closed",
+      properties: ["close_method": method.rawValue]
+    )
+  }
+
+  public func dismissToast() {
+    toast = nil
   }
 }

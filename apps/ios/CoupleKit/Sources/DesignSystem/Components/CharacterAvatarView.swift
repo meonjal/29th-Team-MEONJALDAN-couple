@@ -7,12 +7,22 @@ public struct CharacterAvatarView: View {
   private let assetKey: String
   private let size: CGFloat
   private let isPrimary: Bool
+  private let isHighlighted: Bool
+  private let badgeIconName: String?
   @State private var is3DReady = false
 
-  public init(assetKey: String, size: CGFloat, isPrimary: Bool = true) {
+  public init(
+    assetKey: String,
+    size: CGFloat,
+    isPrimary: Bool = true,
+    isHighlighted: Bool = false,
+    badgeIconName: String? = nil
+  ) {
     self.assetKey = assetKey
     self.size = size
     self.isPrimary = isPrimary
+    self.isHighlighted = isHighlighted
+    self.badgeIconName = badgeIconName
   }
 
   public var body: some View {
@@ -82,7 +92,19 @@ public struct CharacterAvatarView: View {
     .frame(width: cardWidth, height: cardHeight)
     .clipShape(shape)
     .overlay(
-      shape.stroke(Tokens.colorIconPrimary, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+      shape.stroke(
+        isHighlighted ? Tokens.colorBorderBrand : Tokens.colorIconPrimary,
+        style: StrokeStyle(lineWidth: 2, lineJoin: .round)
+      )
     )
+    .overlay(alignment: .bottomTrailing) {
+      if let badgeIconName {
+        CoupleOriginalIcon(assetName: badgeIconName, fallbackSystemName: "heart.fill")
+          .frame(width: 24, height: 24)
+          .padding(Tokens.spacingXxs)
+          .background(Circle().fill(Tokens.colorBgSurface))
+          .offset(x: Tokens.spacingXs, y: Tokens.spacingXs)
+      }
+    }
   }
 }

@@ -6,6 +6,7 @@ import SwiftUI
 struct CoupleApp: App {
   private let analytics: AnalyticsTracking
   private let questionFetcher: TodayQuestionFetching
+  private let emotionFetcher: EmotionFetching
 
   init() {
     // API 주소는 빌드 설정(API_BASE_URL)에서 Info.plist로 주입한다.
@@ -20,12 +21,19 @@ struct CoupleApp: App {
     self.questionFetcher =
       devUserID.map { APITodayQuestionFetcher(userId: $0) } as TodayQuestionFetching?
       ?? UnavailableTodayQuestionFetcher()
+    self.emotionFetcher =
+      devUserID.map { APIEmotionFetcher(userId: $0) } as EmotionFetching?
+      ?? UnavailableEmotionFetcher()
   }
 
   var body: some Scene {
     WindowGroup {
       HomeView(
-        viewModel: HomeViewModel(questionFetcher: questionFetcher, analytics: analytics)
+        viewModel: HomeViewModel(
+          questionFetcher: questionFetcher,
+          emotionFetcher: emotionFetcher,
+          analytics: analytics
+        )
       )
     }
   }

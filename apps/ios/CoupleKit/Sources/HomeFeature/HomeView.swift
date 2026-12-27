@@ -11,6 +11,8 @@ public struct HomeView: View {
   private let onRecordAction: (HomeRecordAction) -> Void
   private let onQuestionAction: (TodayQuestionAction) -> Void
   @State private var sheetDragOffset: CGFloat = 0
+  @State private var replySheetDragOffset: CGFloat = 0
+  @State private var callElapsedSeconds: Int = 0
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -78,8 +80,61 @@ public struct HomeView: View {
           .transition(.move(edge: .bottom))
           .zIndex(2)
       }
+
+      if viewModel.isEmotionReplySheetPresented {
+        Tokens.colorBgDim
+          .ignoresSafeArea()
+          .contentShape(Rectangle())
+          .onTapGesture { closeReplySheet(.dim) }
+          .accessibilityLabel("감정 답장 시트 닫기")
+          .accessibilityAddTraits(.isButton)
+          .transition(.opacity)
+          .zIndex(3)
+
+        emotionReplySheet
+          .transition(.move(edge: .bottom))
+          .zIndex(4)
+      }
+
+      if viewModel.emotionCallState.isPresented {
+        emotionCallOverlay
+          .transition(.opacity)
+          .zIndex(5)
+      }
+
+      if let toast = viewModel.toast {
+        VStack {
+          Spacer()
+          CoupleToast(message: toast.message, style: toast.style)
+            .padding(.horizontal, Tokens.spacingMl)
+            .padding(.bottom, Tokens.spacingXl)
+        }
+        .allowsHitTesting(false)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .zIndex(6)
+      }
     }
     .task { await viewModel.load() }
+    .task(id: viewModel.emotionCallState.isPresented) {
+      guard viewModel.emotionCallState.isPresented else {
+        callElapsedSeconds = 0
+        return
+      }
+      callElapsedSeconds = 0
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled else { break }
+        callElapsedSeconds += 1
+      }
+    }
+    .task(id: viewModel.toast?.id) {
+      guard let toastId = viewModel.toast?.id else { return }
+      try? await Task.sleep(for: .milliseconds(2500))
+      guard !Task.isCancelled, viewModel.toast?.id == toastId else { return }
+      withAnimation(.easeOut(duration: 0.2)) {
+        viewModel.dismissToast()
+      }
+    }
   }
 
   private var unreadNotificationCount: Int {
@@ -115,16 +170,30 @@ public struct HomeView: View {
   private func loadedView(_ summary: HomeSummary) -> some View {
     VStack(spacing: Tokens.spacingLg) {
       HStack(alignment: .top) {
-        VStack(spacing: Tokens.spacingXs) {
-          CharacterAvatarView(
-            assetKey: summary.partnerCharacterAssetKey,
-            size: 64,
-            isPrimary: false
-          )
-          Text("\(summary.partnerName)♥")
-            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeCaption))
-            .foregroundStyle(Tokens.colorTextTitle)
+        let unreadEmotion = viewModel.unreadReceivedEmotion
+        Button {
+          Task { await viewModel.openEmotionCall() }
+        } label: {
+          VStack(spacing: Tokens.spacingXs) {
+            CharacterAvatarView(
+              assetKey: summary.partnerCharacterAssetKey,
+              size: 64,
+              isPrimary: false,
+              isHighlighted: unreadEmotion != nil,
+              badgeIconName: unreadEmotion?.type.iconName
+            )
+            Text("\(summary.partnerName)♥")
+              .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeCaption))
+              .foregroundStyle(Tokens.colorTextTitle)
+              .lineLimit(1)
+              .truncationMode(.tail)
+          }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          unreadEmotion.map { "\(summary.partnerName)이 보낸 \($0.type.label) 확인하기" }
+            ?? "\(summary.partnerName)에게 마음 보내기"
+        )
 
         Spacer()
 
@@ -146,7 +215,19 @@ public struct HomeView: View {
 
       VStack(spacing: -Tokens.spacingCompact) {
         ZStack {
-          if let highlight = summary.latestHighlight {
+          switch viewModel.activeBubble {
+          case .receivedEmotion(_, let message, let ctaLabel):
+            SpeechBubble(message: message, ctaLabel: ctaLabel) {
+              replySheetDragOffset = 0
+              withAnimation(.spring(duration: 0.22)) {
+                viewModel.openEmotionReplySheet()
+              }
+            }
+            .padding(.horizontal, Tokens.spacingMl)
+          case .repliedEmotion(let message):
+            SpeechBubble(message: message)
+              .padding(.horizontal, Tokens.spacingMl)
+          case .highlight(let highlight):
             SpeechBubble(
               message: highlight.message,
               ctaLabel: highlight.ctaLabel
@@ -156,7 +237,7 @@ public struct HomeView: View {
               }
             }
             .padding(.horizontal, Tokens.spacingMl)
-          } else {
+          case nil:
             SpeechBubble(message: " ", ctaLabel: " ") {}
               .padding(.horizontal, Tokens.spacingMl)
               .hidden()
@@ -232,6 +313,117 @@ public struct HomeView: View {
     withAnimation(.spring(duration: 0.2)) {
       viewModel.closeRecordMenu(method: method)
     }
+  }
+
+  private var emotionCallOverlay: some View {
+    let partnerAssetKey: String =
+      if case .loaded(let summary) = viewModel.state {
+        summary.partnerCharacterAssetKey
+      } else {
+        "character_partner"
+      }
+    let receivedType: EmotionType? =
+      if case .receivedCall(let item) = viewModel.emotionCallState { item.type } else { nil }
+    let selectedType: EmotionType? =
+      if case .sent(let type) = viewModel.emotionCallState { type } else { nil }
+    let subtitle: String =
+      switch viewModel.emotionCallState {
+      case .sent:
+        "\(viewModel.partnerName)에게 마음이 전해졌어요"
+      case .receivedCall(let item):
+        "\(viewModel.partnerName)가 '\(item.type.label)'를 보냈어요"
+      case .send, .closed:
+        "\(viewModel.partnerName)에게 마음을 보내보세요"
+      }
+    let bubbleText: String? =
+      switch viewModel.emotionCallState {
+      case .sent(let type):
+        "\(type.label) \(type.emoji)"
+      case .receivedCall(let item):
+        "\(item.type.label) \(item.type.emoji)"
+      case .send, .closed:
+        nil
+      }
+    let options = EmotionType.allCases.map { type in
+      EmotionCallOption(
+        id: type.rawValue,
+        label: type.displayLabel(receivedType: receivedType),
+        iconName: type.iconName,
+        accessibilityLabel: type.accessibilityLabel
+      )
+    }
+    return EmotionCallOverlay(
+      partnerName: viewModel.partnerName,
+      partnerAssetKey: partnerAssetKey,
+      elapsedText: formattedElapsed(callElapsedSeconds),
+      subtitle: subtitle,
+      bubbleText: bubbleText,
+      options: options,
+      selectedId: selectedType?.rawValue,
+      highlightedId: receivedType?.rawValue,
+      isSending: viewModel.isSendingEmotion,
+      onSelectOption: { option in
+        guard let type = EmotionType(rawValue: option.id) else { return }
+        Task { await viewModel.sendEmotionFromCall(type) }
+      },
+      onClose: {
+        withAnimation(.easeOut(duration: 0.2)) {
+          viewModel.closeEmotionCall(method: .button)
+        }
+      }
+    )
+  }
+
+  private var emotionReplySheet: some View {
+    let receivedType = viewModel.unreadReceivedEmotion?.type
+    let options = EmotionType.allCases.map { type in
+      EmotionReplyOption(
+        id: type.rawValue,
+        label: type.displayLabel(receivedType: receivedType),
+        iconName: type.iconName,
+        accessibilityLabel: type.accessibilityLabel
+      )
+    }
+    return VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      EmotionReplySheet(
+        title: "\(viewModel.partnerName)에게 나도 마음 보내기",
+        options: options,
+        highlightedId: receivedType?.rawValue,
+        isSending: viewModel.isSendingEmotion,
+        onSelectOption: { option in
+          guard let type = EmotionType(rawValue: option.id) else { return }
+          Task { await viewModel.sendEmotionFromReplySheet(type) }
+        }
+      )
+      .offset(y: replySheetDragOffset)
+      .gesture(
+        DragGesture()
+          .onChanged { value in
+            replySheetDragOffset = max(0, value.translation.height)
+          }
+          .onEnded { value in
+            if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
+              closeReplySheet(.drag)
+            } else {
+              withAnimation(.spring(duration: 0.2)) { replySheetDragOffset = 0 }
+            }
+          }
+      )
+    }
+    .ignoresSafeArea(edges: .bottom)
+  }
+
+  private func closeReplySheet(_ method: HomeRecordMenuCloseMethod) {
+    withAnimation(.spring(duration: 0.2)) {
+      viewModel.closeEmotionReplySheet(method: method)
+    }
+  }
+
+  private func formattedElapsed(_ seconds: Int) -> String {
+    let minutes = seconds / 60
+    let secs = seconds % 60
+    return String(format: "%02d : %02d", minutes, secs)
   }
 
   private var failedView: some View {

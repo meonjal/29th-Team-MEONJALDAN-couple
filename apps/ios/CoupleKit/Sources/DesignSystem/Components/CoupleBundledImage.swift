@@ -42,3 +42,27 @@ public struct CoupleTemplateIcon: View {
     }
   }
 }
+
+/// 번들 멀티컬러 SVG/이미지 아이콘을 원본 색 그대로 표시하고, 에셋이 없으면 SF Symbol로 폴백한다.
+public struct CoupleOriginalIcon: View {
+  private let assetName: String
+  private let fallbackSystemName: String
+
+  public init(assetName: String, fallbackSystemName: String) {
+    self.assetName = assetName
+    self.fallbackSystemName = fallbackSystemName
+  }
+
+  public var body: some View {
+    if let bundled = CoupleBundledImage.load(named: assetName) {
+      bundled
+        .renderingMode(.original)
+        .resizable()
+        .scaledToFit()
+    } else {
+      Image(systemName: fallbackSystemName)
+        .resizable()
+        .scaledToFit()
+    }
+  }
+}
