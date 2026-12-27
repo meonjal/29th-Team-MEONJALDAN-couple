@@ -13,11 +13,14 @@ import androidx.lifecycle.ViewModelProvider
 import com.meonjaldan.couple.core.designsystem.CoupleTheme
 import com.meonjaldan.couple.core.network.ApiServices
 import com.meonjaldan.couple.feature.home.AnalyticsTracker
+import com.meonjaldan.couple.feature.home.ApiEmotionRepository
 import com.meonjaldan.couple.feature.home.ApiTodayQuestionFetcher
+import com.meonjaldan.couple.feature.home.EmotionRepository
 import com.meonjaldan.couple.feature.home.HomeRoute
 import com.meonjaldan.couple.feature.home.HomeViewModel
 import com.meonjaldan.couple.feature.home.PreviewHomeFetcher
 import com.meonjaldan.couple.feature.home.TodayQuestionFetcher
+import com.meonjaldan.couple.feature.home.UnavailableEmotionRepository
 import com.meonjaldan.couple.feature.home.UnavailableTodayQuestionFetcher
 import java.util.UUID
 
@@ -42,6 +45,15 @@ private object AppContainer {
             UnavailableTodayQuestionFetcher
         }
     }
+
+    fun emotionRepository(): EmotionRepository {
+        val userId = runCatching { UUID.fromString(BuildConfig.DEV_USER_ID) }.getOrNull()
+        return if (userId != null) {
+            ApiEmotionRepository(apiServices.emotion, userId)
+        } else {
+            UnavailableEmotionRepository
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -52,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 HomeViewModel(
                     fetcher = PreviewHomeFetcher(),
                     questionFetcher = AppContainer.todayQuestionFetcher(),
+                    emotionRepository = AppContainer.emotionRepository(),
                     analytics = AppContainer.analyticsTracker(applicationContext),
                 ) as T
         }

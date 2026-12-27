@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,11 @@ import com.meonjaldan.couple.core.designsystem.components.BottomNavBar
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
 import com.meonjaldan.couple.core.designsystem.components.CharacterAvatar
 import com.meonjaldan.couple.core.designsystem.components.CoupleButton
+import com.meonjaldan.couple.core.designsystem.components.CoupleToast
+import com.meonjaldan.couple.core.designsystem.components.EmotionCallOption
+import com.meonjaldan.couple.core.designsystem.components.EmotionCallOverlay
+import com.meonjaldan.couple.core.designsystem.components.EmotionReplyOption
+import com.meonjaldan.couple.core.designsystem.components.EmotionReplySheet
 import com.meonjaldan.couple.core.designsystem.components.RecordSheet
 import com.meonjaldan.couple.core.designsystem.components.RecordSheetItem
 import com.meonjaldan.couple.core.designsystem.components.RecordSheetQuestionState
@@ -59,6 +65,7 @@ import com.meonjaldan.couple.core.designsystem.components.SpeechBubble
 import com.meonjaldan.couple.core.designsystem.components.TopNavBar
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
 import com.meonjaldan.couple.core.designsystem.rememberCoupleFontFamily
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -76,13 +83,35 @@ fun HomeRoute(
     val selectedTab by viewModel.selectedTab.collectAsState()
     val isRecordMenuExpanded by viewModel.isRecordMenuExpanded.collectAsState()
     val questionCard by viewModel.questionCard.collectAsState()
+    val latestReceivedEmotion by viewModel.latestReceivedEmotion.collectAsState()
+    val emotionCallState by viewModel.emotionCallState.collectAsState()
+    val isEmotionReplySheetPresented by viewModel.isEmotionReplySheetPresented.collectAsState()
+    val isSendingEmotion by viewModel.isSendingEmotion.collectAsState()
+    val repliedEmotionBubbleText by viewModel.repliedEmotionBubbleText.collectAsState()
+    val toast by viewModel.toast.collectAsState()
     LaunchedEffect(viewModel) { viewModel.loadIfNeeded() }
+
+    LaunchedEffect(toast?.id) {
+        if (toast != null) {
+            delay(2500L)
+            viewModel.dismissToast()
+        }
+    }
+
+    val unreadEmotion = latestReceivedEmotion?.takeIf { it.isUnread }
+    val activeBubble = viewModel.activeBubble(state, latestReceivedEmotion, repliedEmotionBubbleText)
 
     HomeScreen(
         state = state,
         selectedTab = selectedTab,
         isRecordMenuExpanded = isRecordMenuExpanded,
         sheetQuestion = questionCard.toSheetState(viewModel.partnerName),
+        unreadEmotion = unreadEmotion,
+        activeBubble = activeBubble,
+        emotionCallState = emotionCallState,
+        isEmotionReplySheetPresented = isEmotionReplySheetPresented,
+        isSendingEmotion = isSendingEmotion,
+        toast = toast,
         onRetry = viewModel::load,
         onNotificationTap = onNotificationTap,
         onMenuTap = onMenuTap,
@@ -107,6 +136,12 @@ fun HomeRoute(
         onHighlightTap = {
             viewModel.consumeHighlight()?.let(onHighlightTap)
         },
+        onPartnerAvatarTap = viewModel::openEmotionCall,
+        onOpenEmotionReplySheet = viewModel::openEmotionReplySheet,
+        onSendEmotionFromCall = viewModel::sendEmotionFromCall,
+        onCloseEmotionCall = viewModel::closeEmotionCall,
+        onSendEmotionFromReplySheet = viewModel::sendEmotionFromReplySheet,
+        onCloseEmotionReplySheet = viewModel::closeEmotionReplySheet,
     )
 }
 
@@ -124,6 +159,13 @@ fun HomeScreen(
     onRetry: () -> Unit,
     isRecordMenuExpanded: Boolean = false,
     sheetQuestion: RecordSheetQuestionState = RecordSheetQuestionState.Hidden,
+    unreadEmotion: EmotionItem? = null,
+    activeBubble: HomeBubbleContent? =
+        (state as? HomeUiState.Loaded)?.summary?.latestHighlight?.let { HomeBubbleContent.Highlight(it) },
+    emotionCallState: EmotionCallState = EmotionCallState.Closed,
+    isEmotionReplySheetPresented: Boolean = false,
+    isSendingEmotion: Boolean = false,
+    toast: HomeToast? = null,
     onNotificationTap: () -> Unit = {},
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
@@ -132,8 +174,30 @@ fun HomeScreen(
     onRecordAction: (HomeRecordAction) -> Unit = {},
     onQuestionAction: () -> Unit = {},
     onHighlightTap: () -> Unit = {},
+    onPartnerAvatarTap: () -> Unit = {},
+    onOpenEmotionReplySheet: () -> Unit = {},
+    onSendEmotionFromCall: (EmotionType) -> Unit = {},
+    onCloseEmotionCall: (EmotionCallCloseMethod) -> Unit = {},
+    onSendEmotionFromReplySheet: (EmotionType) -> Unit = {},
+    onCloseEmotionReplySheet: (HomeRecordMenuCloseMethod) -> Unit = {},
 ) {
     val unreadCount = (state as? HomeUiState.Loaded)?.summary?.unreadNotificationCount ?: 0
+    val loadedSummary = (state as? HomeUiState.Loaded)?.summary
+    val partnerName = loadedSummary?.partnerName ?: "상대"
+    val partnerAssetKey = loadedSummary?.partnerCharacterAssetKey ?: "character_partner"
+
+    var callElapsedSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(emotionCallState.isPresented) {
+        if (!emotionCallState.isPresented) {
+            callElapsedSeconds = 0
+        } else {
+            callElapsedSeconds = 0
+            while (true) {
+                delay(1000L)
+                callElapsedSeconds += 1
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -161,6 +225,10 @@ fun HomeScreen(
                     is HomeUiState.Loaded -> {
                         HomeLoadedContent(
                             summary = state.summary,
+                            unreadEmotion = unreadEmotion,
+                            activeBubble = activeBubble,
+                            onPartnerAvatarTap = onPartnerAvatarTap,
+                            onOpenEmotionReplySheet = onOpenEmotionReplySheet,
                             onHighlightTap = onHighlightTap,
                         )
                     }
@@ -178,7 +246,15 @@ fun HomeScreen(
             )
         }
 
-        BackHandler(enabled = isRecordMenuExpanded) {
+        BackHandler(enabled = emotionCallState.isPresented) {
+            onCloseEmotionCall(EmotionCallCloseMethod.Back)
+        }
+
+        BackHandler(enabled = isEmotionReplySheetPresented && !emotionCallState.isPresented) {
+            onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Back)
+        }
+
+        BackHandler(enabled = isRecordMenuExpanded && !isEmotionReplySheetPresented && !emotionCallState.isPresented) {
             onCloseRecordMenu(HomeRecordMenuCloseMethod.Back)
         }
 
@@ -215,7 +291,173 @@ fun HomeScreen(
                 onRecordAction = onRecordAction,
             )
         }
+
+        AnimatedVisibility(
+            visible = isEmotionReplySheetPresented,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Tokens.colorBgDim)
+                        .semantics { contentDescription = "감정 답장 시트 닫기" }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Dim) },
+                        ),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isEmotionReplySheetPresented,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            HomeEmotionReplySheet(
+                partnerName = partnerName,
+                receivedType = unreadEmotion?.type,
+                isSending = isSendingEmotion,
+                onDragClose = { onCloseEmotionReplySheet(HomeRecordMenuCloseMethod.Drag) },
+                onSelectEmotion = onSendEmotionFromReplySheet,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = emotionCallState.isPresented,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            val receivedType = (emotionCallState as? EmotionCallState.ReceivedCall)?.received?.type
+            val selectedType = (emotionCallState as? EmotionCallState.Sent)?.type
+            val subtitle =
+                when (emotionCallState) {
+                    is EmotionCallState.Sent -> {
+                        "${partnerName}에게 마음이 전해졌어요"
+                    }
+
+                    is EmotionCallState.ReceivedCall -> {
+                        "${partnerName}가 '${emotionCallState.received.type.label}'를 보냈어요"
+                    }
+
+                    EmotionCallState.Send, EmotionCallState.Closed -> {
+                        "${partnerName}에게 마음을 보내보세요"
+                    }
+                }
+            val bubbleText =
+                when (emotionCallState) {
+                    is EmotionCallState.Sent -> {
+                        "${emotionCallState.type.label} ${emotionCallState.type.emoji}"
+                    }
+
+                    is EmotionCallState.ReceivedCall -> {
+                        "${emotionCallState.received.type.label} ${emotionCallState.received.type.emoji}"
+                    }
+
+                    EmotionCallState.Send, EmotionCallState.Closed -> {
+                        null
+                    }
+                }
+            val options =
+                remember(receivedType) {
+                    EmotionType.entries.map { type ->
+                        EmotionCallOption(
+                            id = type.apiValue,
+                            label = type.displayLabel(receivedType),
+                            iconRes = type.iconRes,
+                            accessibilityLabel = type.accessibilityLabel,
+                        )
+                    }
+                }
+            val minutes = callElapsedSeconds / 60
+            val secs = callElapsedSeconds % 60
+            val elapsedText = "%02d : %02d".format(minutes, secs)
+
+            EmotionCallOverlay(
+                partnerName = partnerName,
+                partnerAssetKey = partnerAssetKey,
+                elapsedText = elapsedText,
+                subtitle = subtitle,
+                bubbleText = bubbleText,
+                options = options,
+                selectedId = selectedType?.apiValue,
+                highlightedId = receivedType?.apiValue,
+                isSending = isSendingEmotion,
+                onSelectOption = { option ->
+                    EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSendEmotionFromCall)
+                },
+                onClose = { onCloseEmotionCall(EmotionCallCloseMethod.Button) },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = toast != null,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = Tokens.spacingMl, vertical = Tokens.spacingXl)
+                    .zIndex(10f),
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+        ) {
+            if (toast != null) {
+                CoupleToast(
+                    message = toast.message,
+                    style = toast.style,
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun HomeEmotionReplySheet(
+    partnerName: String,
+    receivedType: EmotionType?,
+    isSending: Boolean,
+    onDragClose: () -> Unit,
+    onSelectEmotion: (EmotionType) -> Unit,
+) {
+    val density = LocalDensity.current
+    val closeThresholdPx = with(density) { 80.dp.toPx() }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val animatedOffset by animateFloatAsState(targetValue = dragOffset, label = "emotionReplySheetDrag")
+    val options =
+        remember(receivedType) {
+            EmotionType.entries.map { type ->
+                EmotionReplyOption(
+                    id = type.apiValue,
+                    label = type.displayLabel(receivedType),
+                    iconRes = type.iconRes,
+                    accessibilityLabel = type.accessibilityLabel,
+                )
+            }
+        }
+
+    EmotionReplySheet(
+        title = "${partnerName}에게 나도 마음 보내기",
+        options = options,
+        highlightedId = receivedType?.apiValue,
+        isSending = isSending,
+        onSelectOption = { option ->
+            EmotionType.entries.firstOrNull { it.apiValue == option.id }?.let(onSelectEmotion)
+        },
+        modifier =
+            Modifier
+                .offset { IntOffset(0, animatedOffset.roundToInt()) }
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+                    onDragStopped = { velocity ->
+                        if (dragOffset > closeThresholdPx || velocity > 1500f) onDragClose()
+                        dragOffset = 0f
+                    },
+                ),
+    )
 }
 
 @Composable
@@ -292,6 +534,10 @@ private fun HomeLoadingContent() {
 @Composable
 private fun HomeLoadedContent(
     summary: HomeSummary,
+    unreadEmotion: EmotionItem?,
+    activeBubble: HomeBubbleContent?,
+    onPartnerAvatarTap: () -> Unit,
+    onOpenEmotionReplySheet: () -> Unit,
     onHighlightTap: () -> Unit,
 ) {
     val titleFont = rememberCoupleFontFamily(CoupleFontFamily.MemomentKkukkukk)
@@ -307,7 +553,17 @@ private fun HomeLoadedContent(
                     .padding(horizontal = Tokens.spacingMl, vertical = Tokens.spacingSm),
             verticalAlignment = Alignment.Top,
         ) {
+            val avatarDescription =
+                if (unreadEmotion != null) {
+                    "${summary.partnerName}이 보낸 ${unreadEmotion.type.label} 확인하기"
+                } else {
+                    "${summary.partnerName}에게 마음 보내기"
+                }
             Column(
+                modifier =
+                    Modifier
+                        .clearAndSetSemantics { contentDescription = avatarDescription }
+                        .clickable(role = Role.Button, onClick = onPartnerAvatarTap),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Tokens.spacingXs),
             ) {
@@ -315,6 +571,8 @@ private fun HomeLoadedContent(
                     assetKey = summary.partnerCharacterAssetKey,
                     size = 64.dp,
                     isPrimary = false,
+                    isHighlighted = unreadEmotion != null,
+                    badgeIconRes = unreadEmotion?.type?.iconRes,
                 )
                 Text(
                     text = "${summary.partnerName}♥",
@@ -322,6 +580,8 @@ private fun HomeLoadedContent(
                     fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
                     fontSize = Tokens.fontSizeCaption,
                     color = Tokens.colorTextTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -358,28 +618,47 @@ private fun HomeLoadedContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(-Tokens.spacingCompact),
         ) {
-            val highlight = summary.latestHighlight
-            if (highlight != null) {
-                SpeechBubble(
-                    message = highlight.message,
-                    ctaLabel = highlight.ctaLabel,
-                    onCtaTap = onHighlightTap,
-                    modifier = Modifier.padding(horizontal = Tokens.spacingMl).zIndex(1f),
-                )
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .padding(horizontal = Tokens.spacingMl)
-                            .alpha(0f)
-                            .clearAndSetSemantics {},
-                ) {
+            when (activeBubble) {
+                is HomeBubbleContent.ReceivedEmotion -> {
                     SpeechBubble(
-                        message = " ",
-                        ctaLabel = " ",
-                        onCtaTap = {},
-                        ctaEnabled = false,
+                        message = activeBubble.message,
+                        ctaLabel = activeBubble.ctaLabel,
+                        onCtaTap = onOpenEmotionReplySheet,
+                        modifier = Modifier.padding(horizontal = Tokens.spacingMl).zIndex(1f),
                     )
+                }
+
+                is HomeBubbleContent.RepliedEmotion -> {
+                    SpeechBubble(
+                        message = activeBubble.message,
+                        modifier = Modifier.padding(horizontal = Tokens.spacingMl).zIndex(1f),
+                    )
+                }
+
+                is HomeBubbleContent.Highlight -> {
+                    SpeechBubble(
+                        message = activeBubble.highlight.message,
+                        ctaLabel = activeBubble.highlight.ctaLabel,
+                        onCtaTap = onHighlightTap,
+                        modifier = Modifier.padding(horizontal = Tokens.spacingMl).zIndex(1f),
+                    )
+                }
+
+                null -> {
+                    Box(
+                        modifier =
+                            Modifier
+                                .padding(horizontal = Tokens.spacingMl)
+                                .alpha(0f)
+                                .clearAndSetSemantics {},
+                    ) {
+                        SpeechBubble(
+                            message = " ",
+                            ctaLabel = " ",
+                            onCtaTap = {},
+                            ctaEnabled = false,
+                        )
+                    }
                 }
             }
 

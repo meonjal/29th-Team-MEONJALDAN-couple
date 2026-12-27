@@ -3,6 +3,7 @@ package com.meonjaldan.couple.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.meonjaldan.couple.core.designsystem.components.BottomNavTab
+import com.meonjaldan.couple.core.designsystem.components.CoupleToastStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +96,7 @@ sealed interface HomeUiState {
 class HomeViewModel(
     private val fetcher: HomeFetcher,
     private val questionFetcher: TodayQuestionFetcher = PreviewTodayQuestionFetcher(),
+    private val emotionRepository: EmotionRepository = PreviewEmotionRepository(),
     private val analytics: AnalyticsTracker = NoopAnalyticsTracker,
 ) : ViewModel() {
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
@@ -109,11 +111,58 @@ class HomeViewModel(
     private val _questionCard = MutableStateFlow<TodayQuestionCardState>(TodayQuestionCardState.Hidden)
     val questionCard: StateFlow<TodayQuestionCardState> = _questionCard.asStateFlow()
 
+    private val _latestReceivedEmotion = MutableStateFlow<EmotionItem?>(null)
+    val latestReceivedEmotion: StateFlow<EmotionItem?> = _latestReceivedEmotion.asStateFlow()
+
+    private val _latestSentEmotion = MutableStateFlow<EmotionItem?>(null)
+    val latestSentEmotion: StateFlow<EmotionItem?> = _latestSentEmotion.asStateFlow()
+
+    private val _emotionCallState = MutableStateFlow<EmotionCallState>(EmotionCallState.Closed)
+    val emotionCallState: StateFlow<EmotionCallState> = _emotionCallState.asStateFlow()
+
+    private val _isEmotionReplySheetPresented = MutableStateFlow(false)
+    val isEmotionReplySheetPresented: StateFlow<Boolean> = _isEmotionReplySheetPresented.asStateFlow()
+
+    private val _isSendingEmotion = MutableStateFlow(false)
+    val isSendingEmotion: StateFlow<Boolean> = _isSendingEmotion.asStateFlow()
+
+    private val _repliedEmotionBubbleText = MutableStateFlow<String?>(null)
+    val repliedEmotionBubbleText: StateFlow<String?> = _repliedEmotionBubbleText.asStateFlow()
+
+    private val _toast = MutableStateFlow<HomeToast?>(null)
+    val toast: StateFlow<HomeToast?> = _toast.asStateFlow()
+
     /** 카드의 상대 이름. 홈 요약을 아직 못 받았으면 "상대"로 쓴다. */
     val partnerName: String
         get() = (_state.value as? HomeUiState.Loaded)?.summary?.partnerName ?: "상대"
 
+    val unreadReceivedEmotion: EmotionItem?
+        get() = _latestReceivedEmotion.value?.takeIf { it.isUnread }
+
+    /** 홈 중앙 말풍선 표시 우선순위: 미확인 수신 감정 > 방금 답장 완료 문구 > 기존 일기 하이라이트. */
+    fun activeBubble(
+        uiState: HomeUiState = _state.value,
+        received: EmotionItem? = _latestReceivedEmotion.value,
+        repliedText: String? = _repliedEmotionBubbleText.value,
+    ): HomeBubbleContent? {
+        val unread = received?.takeIf { it.isUnread }
+        if (unread != null) {
+            val name = (uiState as? HomeUiState.Loaded)?.summary?.partnerName ?: "상대"
+            return HomeBubbleContent.ReceivedEmotion(
+                emotion = unread,
+                message = "${name}가 '${unread.type.label}'를 보냈어!",
+                ctaLabel = "나도 보내기",
+            )
+        }
+        if (repliedText != null) {
+            return HomeBubbleContent.RepliedEmotion(message = repliedText)
+        }
+        val highlight = (uiState as? HomeUiState.Loaded)?.summary?.latestHighlight
+        return highlight?.let { HomeBubbleContent.Highlight(it) }
+    }
+
     private var hasTrackedHomeViewed = false
+    private var didSendInCurrentCall = false
     private var loadJob: Job? = null
     private var questionJob: Job? = null
 
@@ -130,6 +179,11 @@ class HomeViewModel(
                 _state.value =
                     try {
                         val summary = fetcher.fetchHome()
+                        runCatching { emotionRepository.fetchLatestEmotions() }
+                            .onSuccess { latest ->
+                                _latestReceivedEmotion.value = latest.latestReceived
+                                _latestSentEmotion.value = latest.latestSent
+                            }
                         if (!hasTrackedHomeViewed) {
                             hasTrackedHomeViewed = true
                             analytics.track(
@@ -237,6 +291,164 @@ class HomeViewModel(
                 ),
         )
         return highlight
+    }
+
+    /** 좌상단 상대 캐릭터 카드 탭: 미확인 수신 감정이 있으면 ReceivedCall, 없으면 Send로 연다. */
+    fun openEmotionCall() {
+        if (_emotionCallState.value.isPresented) return
+        didSendInCurrentCall = false
+        val unread = unreadReceivedEmotion
+        if (unread != null) {
+            _emotionCallState.value = EmotionCallState.ReceivedCall(unread)
+            analytics.track(event = "emotion_call_opened", properties = mapOf("mode" to "received"))
+            _latestReceivedEmotion.value = unread.markedRead()
+            viewModelScope.launch {
+                runCatching { emotionRepository.markEmotionRead(unread.id) }
+                    .onSuccess { updated -> _latestReceivedEmotion.value = updated }
+            }
+        } else {
+            _emotionCallState.value = EmotionCallState.Send
+            analytics.track(event = "emotion_call_opened", properties = mapOf("mode" to "send"))
+        }
+    }
+
+    /** 감정 통화 오버레이에서 감정 버튼을 눌렀을 때 전송한다. 요청 중 중복 탭은 무시한다. */
+    fun sendEmotionFromCall(type: EmotionType) {
+        val previousState = _emotionCallState.value
+        if (!previousState.isPresented || _isSendingEmotion.value) return
+        val receivedItem = (previousState as? EmotionCallState.ReceivedCall)?.received
+        val source = if (receivedItem != null) EmotionSendSource.CallReply else EmotionSendSource.CallSend
+        val isSameAsReceived = receivedItem?.type == type
+
+        _isSendingEmotion.value = true
+        viewModelScope.launch {
+            try {
+                val sent = emotionRepository.sendEmotion(type = type, replyToId = receivedItem?.id)
+                _latestSentEmotion.value = sent
+                if (receivedItem != null) {
+                    _latestReceivedEmotion.value = receivedItem.markedRead()
+                }
+                didSendInCurrentCall = true
+                _emotionCallState.value = EmotionCallState.Sent(type)
+                analytics.track(
+                    event = "emotion_sent",
+                    properties =
+                        mapOf(
+                            "emotion_type" to type.analyticsValue,
+                            "source" to source.analyticsValue,
+                            "is_same_as_received" to isSameAsReceived.toString(),
+                        ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _emotionCallState.value = previousState
+                _toast.value =
+                    HomeToast(
+                        message = "마음을 보내지 못했어요. 다시 시도해 주세요.",
+                        style = CoupleToastStyle.Error,
+                    )
+                analytics.track(
+                    event = "emotion_send_failed",
+                    properties =
+                        mapOf(
+                            "emotion_type" to type.analyticsValue,
+                            "source" to source.analyticsValue,
+                        ),
+                )
+            } finally {
+                _isSendingEmotion.value = false
+            }
+        }
+    }
+
+    fun closeEmotionCall(method: EmotionCallCloseMethod) {
+        if (!_emotionCallState.value.isPresented) return
+        val didSend = didSendInCurrentCall
+        _emotionCallState.value = EmotionCallState.Closed
+        didSendInCurrentCall = false
+        analytics.track(
+            event = "emotion_call_closed",
+            properties =
+                mapOf(
+                    "close_method" to method.analyticsValue,
+                    "did_send" to didSend.toString(),
+                ),
+        )
+    }
+
+    /** 홈 말풍선 `나도 보내기` 탭 시 답장 바텀시트를 연다. */
+    fun openEmotionReplySheet() {
+        val unread = unreadReceivedEmotion ?: return
+        if (_isEmotionReplySheetPresented.value) return
+        _isEmotionReplySheetPresented.value = true
+        analytics.track(
+            event = "emotion_reply_sheet_opened",
+            properties = mapOf("received_emotion_type" to unread.type.analyticsValue),
+        )
+    }
+
+    /** 답장 바텀시트에서 감정을 선택해 전송한다. 성공 시 시트를 닫고 배지 해제·말풍선·토스트를 갱신한다. */
+    fun sendEmotionFromReplySheet(type: EmotionType) {
+        if (!_isEmotionReplySheetPresented.value || _isSendingEmotion.value) return
+        val unread = unreadReceivedEmotion ?: return
+        val isSameAsReceived = unread.type == type
+
+        _isSendingEmotion.value = true
+        viewModelScope.launch {
+            try {
+                val sent = emotionRepository.sendEmotion(type = type, replyToId = unread.id)
+                _latestSentEmotion.value = sent
+                _latestReceivedEmotion.value = unread.markedRead()
+                _isEmotionReplySheetPresented.value = false
+                _repliedEmotionBubbleText.value = "나도 '${type.label} ${type.emoji}' 보냈어!"
+                _toast.value =
+                    HomeToast(
+                        message = "${partnerName}에게 '${type.label}'를 보냈어요",
+                        style = CoupleToastStyle.Success,
+                    )
+                analytics.track(
+                    event = "emotion_sent",
+                    properties =
+                        mapOf(
+                            "emotion_type" to type.analyticsValue,
+                            "source" to EmotionSendSource.ReplySheet.analyticsValue,
+                            "is_same_as_received" to isSameAsReceived.toString(),
+                        ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _toast.value =
+                    HomeToast(
+                        message = "마음을 보내지 못했어요. 다시 시도해 주세요.",
+                        style = CoupleToastStyle.Error,
+                    )
+                analytics.track(
+                    event = "emotion_send_failed",
+                    properties =
+                        mapOf(
+                            "emotion_type" to type.analyticsValue,
+                            "source" to EmotionSendSource.ReplySheet.analyticsValue,
+                        ),
+                )
+            } finally {
+                _isSendingEmotion.value = false
+            }
+        }
+    }
+
+    fun closeEmotionReplySheet(method: HomeRecordMenuCloseMethod) {
+        if (!_isEmotionReplySheetPresented.value) return
+        _isEmotionReplySheetPresented.value = false
+        analytics.track(
+            event = "emotion_reply_sheet_closed",
+            properties = mapOf("close_method" to method.analyticsValue),
+        )
+    }
+
+    fun dismissToast() {
+        _toast.value = null
     }
 }
 

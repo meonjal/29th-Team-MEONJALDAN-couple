@@ -1,5 +1,6 @@
 package com.meonjaldan.couple.core.designsystem.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -9,8 +10,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.meonjaldan.couple.core.designsystem.generated.Tokens
@@ -39,6 +43,8 @@ fun CharacterAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     isPrimary: Boolean = true,
+    isHighlighted: Boolean = false,
+    @DrawableRes badgeIconRes: Int? = null,
 ) {
     if (!isPrimary) {
         val cardShape =
@@ -50,35 +56,55 @@ fun CharacterAvatar(
                     seed = 1.3f,
                 )
             }
-        Box(
-            modifier =
-                modifier
-                    .size(width = 67.dp, height = 102.dp)
-                    .clip(cardShape)
-                    .background(Tokens.colorBgPage)
-                    .border(width = 2.dp, color = Tokens.colorIconPrimary, shape = cardShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            CoupleRemoteImage(
-                assetKey = assetKey,
-                placeholder = {
-                    FallbackFaceIcon(
-                        color = Tokens.colorIconSecondary,
-                        size = 34.dp,
-                        modifier = Modifier.align(Alignment.Center),
+        val borderColor = if (isHighlighted) Tokens.colorBorderBrand else Tokens.colorIconPrimary
+        Box(modifier = modifier) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(width = 67.dp, height = 102.dp)
+                        .clip(cardShape)
+                        .background(Tokens.colorBgPage)
+                        .border(width = 2.dp, color = borderColor, shape = cardShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                CoupleRemoteImage(
+                    assetKey = assetKey,
+                    placeholder = {
+                        FallbackFaceIcon(
+                            color = Tokens.colorIconSecondary,
+                            size = 34.dp,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    },
+                ) { remoteBitmap ->
+                    // 카드(67×102)보다 크게 그려 잘라낸다. `size`는 카드 크기로 줄어들어 얼굴이 작아진다.
+                    Image(
+                        bitmap = remoteBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .offset(y = 46.dp)
+                                .requiredSize(162.dp),
                     )
-                },
-            ) { remoteBitmap ->
-                // 카드(67×102)보다 크게 그려 잘라낸다. `size`는 카드 크기로 줄어들어 얼굴이 작아진다.
-                Image(
-                    bitmap = remoteBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                }
+            }
+
+            if (badgeIconRes != null) {
+                Box(
                     modifier =
                         Modifier
-                            .offset(y = 46.dp)
-                            .requiredSize(162.dp),
-                )
+                            .align(Alignment.BottomEnd)
+                            .offset(x = Tokens.spacingXs, y = Tokens.spacingXs)
+                            .background(Tokens.colorBgSurface, CircleShape)
+                            .padding(Tokens.spacingXxs),
+                ) {
+                    Image(
+                        painter = painterResource(badgeIconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
         return

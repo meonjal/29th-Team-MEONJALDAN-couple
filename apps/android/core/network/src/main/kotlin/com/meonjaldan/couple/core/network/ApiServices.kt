@@ -1,5 +1,6 @@
 package com.meonjaldan.couple.core.network
 
+import com.meonjaldan.couple.core.network.generated.apis.EmotionApi
 import com.meonjaldan.couple.core.network.generated.apis.HealthApi
 import com.meonjaldan.couple.core.network.generated.apis.QuestionApi
 import com.meonjaldan.couple.core.network.generated.infrastructure.ApiClient
@@ -13,4 +14,6 @@ class ApiServices(
     val health: HealthApi by lazy { client.createService(HealthApi::class.java) }
 
     val question: QuestionApi by lazy { client.createService(QuestionApi::class.java) }
+
+    val emotion: EmotionApi by lazy { client.createService(EmotionApi::class.java) }
 }

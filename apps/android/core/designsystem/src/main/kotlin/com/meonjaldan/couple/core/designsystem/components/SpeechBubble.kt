@@ -30,8 +30,8 @@ import com.meonjaldan.couple.core.designsystem.rememberCoupleFontFamily
 @Composable
 fun SpeechBubble(
     message: String,
-    ctaLabel: String,
-    onCtaTap: () -> Unit,
+    ctaLabel: String? = null,
+    onCtaTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     ctaEnabled: Boolean = true,
 ) {
@@ -75,32 +75,43 @@ fun SpeechBubble(
                 color = Tokens.colorTextBubble,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = Tokens.spacingSm).weight(1f, fill = false),
+                modifier =
+                    Modifier
+                        .padding(
+                            start = Tokens.spacingSm,
+                            end = if (ctaLabel == null) Tokens.spacingSm else 0.dp,
+                        ).weight(1f, fill = false),
             )
 
-            val ctaModifier =
-                Modifier
-                    .defaultMinSize(minWidth = 45.dp, minHeight = 26.dp)
-                    .clip(ctaShape)
-                    .background(Tokens.colorBgInverse)
-                    .border(width = 1.dp, color = Tokens.colorBgInverse, shape = ctaShape)
-                    .let { base ->
-                        if (ctaEnabled) base.clickable(role = Role.Button, onClick = onCtaTap) else base
-                    }.padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs)
+            if (ctaLabel != null) {
+                val ctaModifier =
+                    Modifier
+                        .defaultMinSize(minWidth = 45.dp, minHeight = 26.dp)
+                        .clip(ctaShape)
+                        .background(Tokens.colorBgInverse)
+                        .border(width = 1.dp, color = Tokens.colorBgInverse, shape = ctaShape)
+                        .let { base ->
+                            if (ctaEnabled && onCtaTap != null) {
+                                base.clickable(role = Role.Button, onClick = onCtaTap)
+                            } else {
+                                base
+                            }
+                        }.padding(horizontal = Tokens.spacingCompact, vertical = Tokens.spacingXs)
 
-            Box(
-                modifier = ctaModifier,
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = ctaLabel,
-                    fontFamily = ctaFont,
-                    fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
-                    fontSize = Tokens.fontSizeLabel,
-                    color = Tokens.colorTextInverse,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                Box(
+                    modifier = ctaModifier,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = ctaLabel,
+                        fontFamily = ctaFont,
+                        fontWeight = CoupleFontFamily.MemomentKkukkukk.defaultWeight,
+                        fontSize = Tokens.fontSizeLabel,
+                        color = Tokens.colorTextInverse,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
 
