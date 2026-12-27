@@ -1,3 +1,4 @@
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/apis/EmotionApi.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/apis/HealthApi.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/apis/QuestionApi.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/ApiClient.kt
@@ -19,6 +20,11 @@ src/main/kotlin/com/meonjaldan/couple/core/network/generated/infrastructure/UUID
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorDetail.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/ApiErrorResponse.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/DeploymentResponseDto.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/EmotionApiResponse.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/EmotionItemResponse.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/HealthResponseDto.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/LatestEmotionApiResponse.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/LatestEmotionResponse.kt
+src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/SendEmotionRequest.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/TodayQuestionApiResponse.kt
 src/main/kotlin/com/meonjaldan/couple/core/network/generated/models/TodayQuestionResponse.kt

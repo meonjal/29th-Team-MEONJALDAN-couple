@@ -6,6 +6,7 @@ import {
   date,
   primaryKey,
   text,
+  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -82,5 +83,27 @@ export const questionAnswers = pgTable(
       name: 'question_answers_pkey',
       columns: [t.coupleQuestionId, t.userId],
     }),
+  ],
+);
+
+export const emotions = pgTable(
+  'emotions',
+  {
+    id: uuid().primaryKey(),
+    coupleId: uuid('couple_id').notNull(),
+    senderId: uuid('sender_id').notNull(),
+    receiverId: uuid('receiver_id').notNull(),
+    type: text().notNull(),
+    replyToId: uuid('reply_to_id'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      'emotions_type_check',
+      sql`${t.type} IN ('LOVE', 'MISS_YOU', 'SORRY', 'UPSET')`,
+    ),
   ],
 );

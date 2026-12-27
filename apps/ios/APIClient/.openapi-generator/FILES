@@ -1,4 +1,5 @@
 Package.swift
+Sources/APIs/EmotionAPI.swift
 Sources/APIs/HealthAPI.swift
 Sources/APIs/QuestionAPI.swift
 Sources/Infrastructure/APIHelper.swift
@@ -17,6 +18,11 @@ Sources/Infrastructure/Validation.swift
 Sources/Models/ApiErrorDetail.swift
 Sources/Models/ApiErrorResponse.swift
 Sources/Models/DeploymentResponseDto.swift
+Sources/Models/EmotionApiResponse.swift
+Sources/Models/EmotionItemResponse.swift
 Sources/Models/HealthResponseDto.swift
+Sources/Models/LatestEmotionApiResponse.swift
+Sources/Models/LatestEmotionResponse.swift
+Sources/Models/SendEmotionRequest.swift
 Sources/Models/TodayQuestionApiResponse.swift
 Sources/Models/TodayQuestionResponse.swift
