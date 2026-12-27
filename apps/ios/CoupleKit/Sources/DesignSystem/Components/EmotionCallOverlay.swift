@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 명세: packages/design-tokens/components/EmotionCallOverlay.md
-public struct EmotionCallOption: Identifiable, Equatable, Sendable {
+public struct EmotionOption: Identifiable, Equatable, Sendable {
   public let id: String
   public let label: String
   public let iconName: String
@@ -23,17 +23,19 @@ public struct EmotionCallOption: Identifiable, Equatable, Sendable {
   }
 }
 
+public typealias EmotionCallOption = EmotionOption
+
 public struct EmotionCallOverlay: View {
   private let partnerName: String
   private let partnerAssetKey: String
   private let elapsedText: String
   private let subtitle: String
   private let bubbleText: String?
-  private let options: [EmotionCallOption]
+  private let options: [EmotionOption]
   private let selectedId: String?
   private let highlightedId: String?
   private let isSending: Bool
-  private let onSelectOption: (EmotionCallOption) -> Void
+  private let onSelectOption: (EmotionOption) -> Void
   private let onClose: () -> Void
 
   public init(
@@ -42,11 +44,11 @@ public struct EmotionCallOverlay: View {
     elapsedText: String,
     subtitle: String,
     bubbleText: String?,
-    options: [EmotionCallOption],
+    options: [EmotionOption],
     selectedId: String?,
     highlightedId: String?,
     isSending: Bool,
-    onSelectOption: @escaping (EmotionCallOption) -> Void,
+    onSelectOption: @escaping (EmotionOption) -> Void,
     onClose: @escaping () -> Void
   ) {
     self.partnerName = partnerName
@@ -135,7 +137,7 @@ public struct EmotionCallOverlay: View {
     }
   }
 
-  private func emotionButton(_ option: EmotionCallOption) -> some View {
+  private func emotionButton(_ option: EmotionOption) -> some View {
     let isSelected = option.id == selectedId
     let isHighlighted = option.id == highlightedId
     let backgroundColor = isSelected ? Tokens.colorBgCallButtonSelected : Tokens.colorBgCallButton

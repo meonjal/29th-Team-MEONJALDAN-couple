@@ -137,6 +137,10 @@ struct HomeEmotionTests {
     #expect(vm.emotionCallState == .receivedCall(unread))
     #expect(fetcher.readIds == [unread.id])
     #expect(vm.unreadReceivedEmotion == nil)
+    #expect(
+      tracker.entries.last
+        == .init(event: "emotion_call_opened", properties: ["mode": "received"])
+    )
 
     await vm.sendEmotionFromCall(.missYou)
     #expect(vm.emotionCallState == .sent(.missYou))
@@ -179,6 +183,70 @@ struct HomeEmotionTests {
     #expect(vm.toast?.message == "서준에게 '보고싶어'를 보냈어요")
     #expect(vm.toast?.style == .success)
     #expect(fetcher.sentCalls.first?.1 == unread.id)
+    #expect(
+      tracker.entries.last
+        == .init(
+          event: "emotion_sent",
+          properties: [
+            "emotion_type": "miss_you",
+            "source": "reply_sheet",
+            "is_same_as_received": "true",
+          ]
+        )
+    )
+  }
+
+  @Test func replySheetFailureKeepsSheetShowsErrorToastAndTracksEvent() async {
+    let unread = makeUnread(type: .love)
+    let fetcher = StubEmotionFetcher()
+    fetcher.latestResult = .success(LatestEmotions(latestReceived: unread, latestSent: nil))
+    fetcher.sendHandler = { _, _ in throw DummyError() }
+    let tracker = RecordingTracker()
+    let vm = HomeViewModel(emotionFetcher: fetcher, analytics: tracker)
+    await vm.load()
+
+    vm.openEmotionReplySheet()
+    await vm.sendEmotionFromReplySheet(.sorry)
+
+    #expect(vm.isEmotionReplySheetPresented)
+    #expect(vm.unreadReceivedEmotion?.id == unread.id)
+    #expect(vm.toast?.style == .error)
+    #expect(vm.toast?.message == "마음을 보내지 못했어요. 다시 시도해 주세요.")
+    #expect(
+      tracker.entries.last
+        == .init(
+          event: "emotion_send_failed",
+          properties: ["emotion_type": "sorry", "source": "reply_sheet"]
+        )
+    )
+  }
+
+  @Test func replySheetDuplicateTapWhileSendingIsIgnored() async {
+    let unread = makeUnread(type: .missYou)
+    let fetcher = StubEmotionFetcher()
+    fetcher.latestResult = .success(LatestEmotions(latestReceived: unread, latestSent: nil))
+    fetcher.sendHandler = { type, replyToId in
+      try? await Task.sleep(for: .milliseconds(50))
+      return EmotionItem(
+        id: UUID(),
+        type: type,
+        senderId: UUID(),
+        replyToId: replyToId,
+        createdAt: Date(),
+        readAt: nil
+      )
+    }
+    let vm = HomeViewModel(emotionFetcher: fetcher)
+    await vm.load()
+    vm.openEmotionReplySheet()
+
+    async let first: Void = vm.sendEmotionFromReplySheet(.missYou)
+    async let second: Void = vm.sendEmotionFromReplySheet(.love)
+    _ = await (first, second)
+
+    #expect(fetcher.sentCalls.count == 1)
+    #expect(fetcher.sentCalls[0].0 == .missYou)
+    #expect(fetcher.sentCalls[0].1 == unread.id)
   }
 
   @Test func replySheetCloseTracksCloseMethod() async {
@@ -262,5 +330,56 @@ struct HomeEmotionTests {
 
     #expect(fetcher.sentCalls.count == 1)
     #expect(fetcher.sentCalls[0].0 == .love)
+  }
+
+  @Test func closingCallWhileSendingDoesNotReopenOverlay() async {
+    let fetcher = StubEmotionFetcher()
+    fetcher.sendHandler = { type, replyToId in
+      try? await Task.sleep(for: .milliseconds(50))
+      return EmotionItem(
+        id: UUID(),
+        type: type,
+        senderId: UUID(),
+        replyToId: replyToId,
+        createdAt: Date(),
+        readAt: nil
+      )
+    }
+    let vm = HomeViewModel(emotionFetcher: fetcher)
+    await vm.load()
+    await vm.openEmotionCall()
+
+    let sendTask = Task { await vm.sendEmotionFromCall(.love) }
+    try? await Task.sleep(for: .milliseconds(10))
+    vm.closeEmotionCall(method: .button)
+    await sendTask.value
+
+    #expect(vm.emotionCallState == .closed)
+    #expect(vm.latestSentEmotion?.type == .love)
+  }
+
+  @Test func closingCallWithoutSendingTracksDidSendFalse() async {
+    let fetcher = StubEmotionFetcher()
+    let tracker = RecordingTracker()
+    let vm = HomeViewModel(emotionFetcher: fetcher, analytics: tracker)
+    await vm.load()
+
+    await vm.openEmotionCall()
+    vm.closeEmotionCall(method: .button)
+
+    #expect(vm.emotionCallState == .closed)
+    #expect(
+      tracker.entries.last
+        == .init(
+          event: "emotion_call_closed",
+          properties: ["close_method": "button", "did_send": "false"]
+        )
+    )
+  }
+
+  @Test func displayLabelPrefixesOnlyMatchingReceivedEmotion() {
+    #expect(EmotionType.missYou.displayLabel(receivedType: .missYou) == "나도 보고싶어")
+    #expect(EmotionType.love.displayLabel(receivedType: .missYou) == "사랑해")
+    #expect(EmotionType.sorry.displayLabel(receivedType: nil) == "미안해")
   }
 }

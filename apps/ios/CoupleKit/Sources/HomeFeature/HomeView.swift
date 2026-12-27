@@ -12,7 +12,6 @@ public struct HomeView: View {
   private let onQuestionAction: (TodayQuestionAction) -> Void
   @State private var sheetDragOffset: CGFloat = 0
   @State private var replySheetDragOffset: CGFloat = 0
-  @State private var callElapsedSeconds: Int = 0
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -67,33 +66,47 @@ public struct HomeView: View {
       .background(Tokens.colorBgPage.ignoresSafeArea())
 
       if viewModel.isRecordMenuExpanded {
-        Tokens.colorBgDim
-          .ignoresSafeArea()
-          .contentShape(Rectangle())
-          .onTapGesture { closeSheet(.dim) }
-          .accessibilityLabel("남기기 시트 닫기")
-          .accessibilityAddTraits(.isButton)
-          .transition(.opacity)
-          .zIndex(1)
-
-        recordSheet
-          .transition(.move(edge: .bottom))
-          .zIndex(2)
+        sheetOverlay(
+          dismissLabel: "남기기 시트 닫기",
+          dragOffset: $sheetDragOffset,
+          dimZIndex: 1,
+          sheetZIndex: 2,
+          onDismiss: closeSheet
+        ) {
+          RecordSheet(
+            question: sheetQuestion,
+            items: HomeRecordAction.allCases.map(\.sheetItem),
+            onQuestionAction: {
+              let action = withAnimation(.spring(duration: 0.2)) {
+                viewModel.selectQuestionAction()
+              }
+              if let action {
+                onQuestionAction(action)
+              }
+            },
+            onSelectItem: { item in
+              guard let action = HomeRecordAction(rawValue: item.id) else { return }
+              let selected = withAnimation(.spring(duration: 0.2)) {
+                viewModel.selectRecordAction(action)
+              }
+              if selected {
+                onRecordAction(action)
+              }
+            }
+          )
+        }
       }
 
       if viewModel.isEmotionReplySheetPresented {
-        Tokens.colorBgDim
-          .ignoresSafeArea()
-          .contentShape(Rectangle())
-          .onTapGesture { closeReplySheet(.dim) }
-          .accessibilityLabel("감정 답장 시트 닫기")
-          .accessibilityAddTraits(.isButton)
-          .transition(.opacity)
-          .zIndex(3)
-
-        emotionReplySheet
-          .transition(.move(edge: .bottom))
-          .zIndex(4)
+        sheetOverlay(
+          dismissLabel: "감정 답장 시트 닫기",
+          dragOffset: $replySheetDragOffset,
+          dimZIndex: 3,
+          sheetZIndex: 4,
+          onDismiss: closeReplySheet
+        ) {
+          emotionReplySheetContent
+        }
       }
 
       if viewModel.emotionCallState.isPresented {
@@ -115,18 +128,6 @@ public struct HomeView: View {
       }
     }
     .task { await viewModel.load() }
-    .task(id: viewModel.emotionCallState.isPresented) {
-      guard viewModel.emotionCallState.isPresented else {
-        callElapsedSeconds = 0
-        return
-      }
-      callElapsedSeconds = 0
-      while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(1))
-        guard !Task.isCancelled else { break }
-        callElapsedSeconds += 1
-      }
-    }
     .task(id: viewModel.toast?.id) {
       guard let toastId = viewModel.toast?.id else { return }
       try? await Task.sleep(for: .milliseconds(2500))
@@ -258,47 +259,46 @@ public struct HomeView: View {
     }
   }
 
-  private var recordSheet: some View {
+  @ViewBuilder
+  private func sheetOverlay<SheetContent: View>(
+    dismissLabel: String,
+    dragOffset: Binding<CGFloat>,
+    dimZIndex: Double,
+    sheetZIndex: Double,
+    onDismiss: @escaping (HomeSheetCloseMethod) -> Void,
+    @ViewBuilder content: () -> SheetContent
+  ) -> some View {
+    Tokens.colorBgDim
+      .ignoresSafeArea()
+      .contentShape(Rectangle())
+      .onTapGesture { onDismiss(.dim) }
+      .accessibilityLabel(dismissLabel)
+      .accessibilityAddTraits(.isButton)
+      .transition(.opacity)
+      .zIndex(dimZIndex)
+
     VStack(spacing: 0) {
       Spacer(minLength: 0)
-      RecordSheet(
-        question: sheetQuestion,
-        items: HomeRecordAction.allCases.map(\.sheetItem),
-        onQuestionAction: {
-          let action = withAnimation(.spring(duration: 0.2)) {
-            viewModel.selectQuestionAction()
-          }
-          if let action {
-            onQuestionAction(action)
-          }
-        },
-        onSelectItem: { item in
-          guard let action = HomeRecordAction(rawValue: item.id) else { return }
-          let selected = withAnimation(.spring(duration: 0.2)) {
-            viewModel.selectRecordAction(action)
-          }
-          if selected {
-            onRecordAction(action)
-          }
-        }
-      )
-      .offset(y: sheetDragOffset)
-      .gesture(
-        DragGesture()
-          .onChanged { value in
-            sheetDragOffset = max(0, value.translation.height)
-          }
-          .onEnded { value in
-            // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
-            if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
-              closeSheet(.drag)
-            } else {
-              withAnimation(.spring(duration: 0.2)) { sheetDragOffset = 0 }
+      content()
+        .offset(y: dragOffset.wrappedValue)
+        .gesture(
+          DragGesture()
+            .onChanged { value in
+              dragOffset.wrappedValue = max(0, value.translation.height)
             }
-          }
-      )
+            .onEnded { value in
+              // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
+              if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
+                onDismiss(.drag)
+              } else {
+                withAnimation(.spring(duration: 0.2)) { dragOffset.wrappedValue = 0 }
+              }
+            }
+        )
     }
     .ignoresSafeArea(edges: .bottom)
+    .transition(.move(edge: .bottom))
+    .zIndex(sheetZIndex)
   }
 
   private var sheetQuestion: RecordSheetQuestionState {
@@ -309,7 +309,7 @@ public struct HomeView: View {
     }
   }
 
-  private func closeSheet(_ method: HomeRecordMenuCloseMethod) {
+  private func closeSheet(_ method: HomeSheetCloseMethod) {
     withAnimation(.spring(duration: 0.2)) {
       viewModel.closeRecordMenu(method: method)
     }
@@ -345,17 +345,16 @@ public struct HomeView: View {
         nil
       }
     let options = EmotionType.allCases.map { type in
-      EmotionCallOption(
+      EmotionOption(
         id: type.rawValue,
         label: type.displayLabel(receivedType: receivedType),
         iconName: type.iconName,
         accessibilityLabel: type.accessibilityLabel
       )
     }
-    return EmotionCallOverlay(
+    return TimedEmotionCallOverlay(
       partnerName: viewModel.partnerName,
       partnerAssetKey: partnerAssetKey,
-      elapsedText: formattedElapsed(callElapsedSeconds),
       subtitle: subtitle,
       bubbleText: bubbleText,
       options: options,
@@ -374,56 +373,32 @@ public struct HomeView: View {
     )
   }
 
-  private var emotionReplySheet: some View {
+  private var emotionReplySheetContent: some View {
     let receivedType = viewModel.unreadReceivedEmotion?.type
     let options = EmotionType.allCases.map { type in
-      EmotionReplyOption(
+      EmotionOption(
         id: type.rawValue,
         label: type.displayLabel(receivedType: receivedType),
         iconName: type.iconName,
         accessibilityLabel: type.accessibilityLabel
       )
     }
-    return VStack(spacing: 0) {
-      Spacer(minLength: 0)
-      EmotionReplySheet(
-        title: "\(viewModel.partnerName)에게 나도 마음 보내기",
-        options: options,
-        highlightedId: receivedType?.rawValue,
-        isSending: viewModel.isSendingEmotion,
-        onSelectOption: { option in
-          guard let type = EmotionType(rawValue: option.id) else { return }
-          Task { await viewModel.sendEmotionFromReplySheet(type) }
-        }
-      )
-      .offset(y: replySheetDragOffset)
-      .gesture(
-        DragGesture()
-          .onChanged { value in
-            replySheetDragOffset = max(0, value.translation.height)
-          }
-          .onEnded { value in
-            if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
-              closeReplySheet(.drag)
-            } else {
-              withAnimation(.spring(duration: 0.2)) { replySheetDragOffset = 0 }
-            }
-          }
-      )
-    }
-    .ignoresSafeArea(edges: .bottom)
+    return EmotionReplySheet(
+      title: "\(viewModel.partnerName)에게 나도 마음 보내기",
+      options: options,
+      highlightedId: receivedType?.rawValue,
+      isSending: viewModel.isSendingEmotion,
+      onSelectOption: { option in
+        guard let type = EmotionType(rawValue: option.id) else { return }
+        Task { await viewModel.sendEmotionFromReplySheet(type) }
+      }
+    )
   }
 
-  private func closeReplySheet(_ method: HomeRecordMenuCloseMethod) {
+  private func closeReplySheet(_ method: HomeSheetCloseMethod) {
     withAnimation(.spring(duration: 0.2)) {
       viewModel.closeEmotionReplySheet(method: method)
     }
-  }
-
-  private func formattedElapsed(_ seconds: Int) -> String {
-    let minutes = seconds / 60
-    let secs = seconds % 60
-    return String(format: "%02d : %02d", minutes, secs)
   }
 
   private var failedView: some View {
@@ -441,6 +416,50 @@ public struct HomeView: View {
       .frame(maxWidth: 220)
     }
     .padding(Tokens.spacingLg)
+  }
+}
+
+private struct TimedEmotionCallOverlay: View {
+  let partnerName: String
+  let partnerAssetKey: String
+  let subtitle: String
+  let bubbleText: String?
+  let options: [EmotionOption]
+  let selectedId: String?
+  let highlightedId: String?
+  let isSending: Bool
+  let onSelectOption: (EmotionOption) -> Void
+  let onClose: () -> Void
+  @State private var elapsedSeconds: Int = 0
+
+  var body: some View {
+    EmotionCallOverlay(
+      partnerName: partnerName,
+      partnerAssetKey: partnerAssetKey,
+      elapsedText: formattedElapsed(elapsedSeconds),
+      subtitle: subtitle,
+      bubbleText: bubbleText,
+      options: options,
+      selectedId: selectedId,
+      highlightedId: highlightedId,
+      isSending: isSending,
+      onSelectOption: onSelectOption,
+      onClose: onClose
+    )
+    .task {
+      elapsedSeconds = 0
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled else { break }
+        elapsedSeconds += 1
+      }
+    }
+  }
+
+  private func formattedElapsed(_ seconds: Int) -> String {
+    let minutes = seconds / 60
+    let secs = seconds % 60
+    return String(format: "%02d : %02d", minutes, secs)
   }
 }
 

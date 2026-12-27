@@ -6,11 +6,13 @@ public enum HomeHighlightType: String, Equatable, Sendable {
   case heart = "HEART"
 }
 
-public enum HomeRecordMenuCloseMethod: String, Equatable, Sendable {
+public enum HomeSheetCloseMethod: String, Equatable, Sendable {
   case dim
   case drag
   case back
 }
+
+public typealias HomeRecordMenuCloseMethod = HomeSheetCloseMethod
 
 public enum HomeRecordAction: String, Equatable, Sendable, CaseIterable {
   case photo
@@ -144,6 +146,7 @@ public final class HomeViewModel {
   private let analytics: AnalyticsTracking
   private var hasTrackedHomeViewed = false
   private var didSendInCurrentCall = false
+  private var callSessionGeneration: UInt64 = 0
   private var loadGeneration: UInt64 = 0
   private var questionGeneration: UInt64 = 0
 
@@ -314,13 +317,16 @@ public final class HomeViewModel {
   /// 좌상단 상대 캐릭터 카드 탭: 미확인 수신 감정이 있으면 receivedCall, 없으면 send로 연다.
   public func openEmotionCall() async {
     guard !emotionCallState.isPresented else { return }
+    callSessionGeneration &+= 1
     didSendInCurrentCall = false
     if let unread = unreadReceivedEmotion {
       emotionCallState = .receivedCall(unread)
       analytics.track(event: "emotion_call_opened", properties: ["mode": "received"])
       latestReceivedEmotion = unread.markedRead()
       if let updated = try? await emotionFetcher.markEmotionRead(id: unread.id) {
-        latestReceivedEmotion = updated
+        if latestReceivedEmotion?.id == unread.id {
+          latestReceivedEmotion = updated
+        }
       }
     } else {
       emotionCallState = .send
@@ -331,6 +337,7 @@ public final class HomeViewModel {
   /// 감정 통화 오버레이에서 감정 버튼을 눌렀을 때 전송한다. 요청 중 중복 탭은 무시한다.
   public func sendEmotionFromCall(_ type: EmotionType) async {
     guard emotionCallState.isPresented, !isSendingEmotion else { return }
+    let session = callSessionGeneration
     let previousState = emotionCallState
     let receivedItem: EmotionItem? =
       if case .receivedCall(let item) = previousState { item } else { nil }
@@ -343,11 +350,15 @@ public final class HomeViewModel {
     do {
       let sent = try await emotionFetcher.sendEmotion(type: type, replyToId: receivedItem?.id)
       latestSentEmotion = sent
-      if let receivedItem {
+      if let receivedItem, latestReceivedEmotion?.id == receivedItem.id,
+        latestReceivedEmotion?.isUnread == true
+      {
         latestReceivedEmotion = receivedItem.markedRead()
       }
-      didSendInCurrentCall = true
-      emotionCallState = .sent(type)
+      if session == callSessionGeneration {
+        didSendInCurrentCall = true
+        emotionCallState = .sent(type)
+      }
       analytics.track(
         event: "emotion_sent",
         properties: [
@@ -359,7 +370,9 @@ public final class HomeViewModel {
     } catch is CancellationError {
       return
     } catch {
-      emotionCallState = previousState
+      if session == callSessionGeneration {
+        emotionCallState = previousState
+      }
       toast = HomeToast(message: "마음을 보내지 못했어요. 다시 시도해 주세요.", style: .error)
       analytics.track(
         event: "emotion_send_failed",
@@ -373,6 +386,7 @@ public final class HomeViewModel {
 
   public func closeEmotionCall(method: EmotionCallCloseMethod) {
     guard emotionCallState.isPresented else { return }
+    callSessionGeneration &+= 1
     let didSend = didSendInCurrentCall
     emotionCallState = .closed
     didSendInCurrentCall = false
@@ -407,7 +421,9 @@ public final class HomeViewModel {
     do {
       let sent = try await emotionFetcher.sendEmotion(type: type, replyToId: unread.id)
       latestSentEmotion = sent
-      latestReceivedEmotion = unread.markedRead()
+      if latestReceivedEmotion?.id == unread.id, latestReceivedEmotion?.isUnread == true {
+        latestReceivedEmotion = unread.markedRead()
+      }
       isEmotionReplySheetPresented = false
       repliedEmotionBubbleText = "나도 '\(type.label) \(type.emoji)' 보냈어!"
       toast = HomeToast(
@@ -436,7 +452,7 @@ public final class HomeViewModel {
     }
   }
 
-  public func closeEmotionReplySheet(method: HomeRecordMenuCloseMethod) {
+  public func closeEmotionReplySheet(method: HomeSheetCloseMethod) {
     guard isEmotionReplySheetPresented else { return }
     isEmotionReplySheetPresented = false
     analytics.track(

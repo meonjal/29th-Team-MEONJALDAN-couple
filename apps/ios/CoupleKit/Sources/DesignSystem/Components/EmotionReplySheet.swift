@@ -1,41 +1,21 @@
 import SwiftUI
 
 /// 명세: packages/design-tokens/components/EmotionReplySheet.md
-public struct EmotionReplyOption: Identifiable, Equatable, Sendable {
-  public let id: String
-  public let label: String
-  public let iconName: String
-  public let fallbackSystemName: String
-  public let accessibilityLabel: String
-
-  public init(
-    id: String,
-    label: String,
-    iconName: String,
-    fallbackSystemName: String = "heart.fill",
-    accessibilityLabel: String
-  ) {
-    self.id = id
-    self.label = label
-    self.iconName = iconName
-    self.fallbackSystemName = fallbackSystemName
-    self.accessibilityLabel = accessibilityLabel
-  }
-}
+public typealias EmotionReplyOption = EmotionOption
 
 public struct EmotionReplySheet: View {
   private let title: String
-  private let options: [EmotionReplyOption]
+  private let options: [EmotionOption]
   private let highlightedId: String?
   private let isSending: Bool
-  private let onSelectOption: (EmotionReplyOption) -> Void
+  private let onSelectOption: (EmotionOption) -> Void
 
   public init(
     title: String,
-    options: [EmotionReplyOption],
+    options: [EmotionOption],
     highlightedId: String?,
     isSending: Bool,
-    onSelectOption: @escaping (EmotionReplyOption) -> Void
+    onSelectOption: @escaping (EmotionOption) -> Void
   ) {
     self.title = title
     self.options = options
@@ -79,7 +59,7 @@ public struct EmotionReplySheet: View {
     )
   }
 
-  private func optionButton(_ option: EmotionReplyOption) -> some View {
+  private func optionButton(_ option: EmotionOption) -> some View {
     let isHighlighted = option.id == highlightedId
     return Button {
       onSelectOption(option)
