@@ -215,7 +215,7 @@ class HomeViewModelTest {
 
         assertTrue(viewModel.tapFab())
         assertFalse(viewModel.tapFab())
-        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Chevron)
+        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Drag)
         viewModel.selectTab(BottomNavTab.Record)
         assertTrue(viewModel.tapFab())
 
@@ -228,20 +228,20 @@ class HomeViewModelTest {
             fabEvents,
         )
 
-        val chevronCloseEvents = spy.events.filter { it.name == "home_record_menu_closed" }
+        val dragCloseEvents = spy.events.filter { it.name == "home_record_menu_closed" }
         assertEquals(
             listOf(
                 TrackedEvent(
                     name = "home_record_menu_closed",
-                    properties = mapOf("close_method" to "chevron"),
+                    properties = mapOf("close_method" to "drag"),
                 ),
             ),
-            chevronCloseEvents,
+            dragCloseEvents,
         )
     }
 
     @Test
-    fun `FAB 스피드다이얼 열기 닫기 및 액션 선택 시 상태와 이벤트가 갱신된다`() {
+    fun `FAB 기록 시트 열기 닫기 및 액션 선택 시 상태와 이벤트가 갱신된다`() {
         val spy = SpyAnalyticsTracker()
         val viewModel = HomeViewModel(fetcher = { sampleSummary() }, analytics = spy)
 
@@ -251,10 +251,10 @@ class HomeViewModelTest {
         assertEquals(true, viewModel.isRecordMenuExpanded.value)
 
         viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Dim)
-        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Chevron)
+        viewModel.closeRecordMenu(HomeRecordMenuCloseMethod.Drag)
         assertEquals(false, viewModel.isRecordMenuExpanded.value)
 
-        assertFalse(viewModel.selectRecordAction(HomeRecordAction.Write))
+        assertFalse(viewModel.selectRecordAction(HomeRecordAction.Text))
 
         viewModel.tapFab()
         assertTrue(viewModel.selectRecordAction(HomeRecordAction.Doodle))

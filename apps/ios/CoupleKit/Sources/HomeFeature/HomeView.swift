@@ -9,6 +9,11 @@ public struct HomeView: View {
   private let onFabTap: () -> Void
   private let onHighlightTap: (HomeHighlight) -> Void
   private let onRecordAction: (HomeRecordAction) -> Void
+  private let onQuestionAction: (TodayQuestionAction) -> Void
+  @State private var sheetDragOffset: CGFloat = 0
+  @State private var replySheetDragOffset: CGFloat = 0
+  @State private var detailSheetDragOffset: CGFloat = 0
+  @State private var settingsSheetDragOffset: CGFloat = 0
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -17,7 +22,8 @@ public struct HomeView: View {
     onSelectTab: @escaping (BottomNavTab) -> Void = { _ in },
     onFabTap: @escaping () -> Void = {},
     onHighlightTap: @escaping (HomeHighlight) -> Void = { _ in },
-    onRecordAction: @escaping (HomeRecordAction) -> Void = { _ in }
+    onRecordAction: @escaping (HomeRecordAction) -> Void = { _ in },
+    onQuestionAction: @escaping (TodayQuestionAction) -> Void = { _ in }
   ) {
     _viewModel = State(initialValue: viewModel)
     self.onNotificationTap = onNotificationTap
@@ -26,6 +32,7 @@ public struct HomeView: View {
     self.onFabTap = onFabTap
     self.onHighlightTap = onHighlightTap
     self.onRecordAction = onRecordAction
+    self.onQuestionAction = onQuestionAction
   }
 
   public var body: some View {
@@ -34,8 +41,18 @@ public struct HomeView: View {
         TopNavBar(
           unreadNotificationCount: unreadNotificationCount,
           onNotificationTap: onNotificationTap,
-          onMenuTap: onMenuTap
+          onMenuTap: {
+            settingsSheetDragOffset = 0
+            withAnimation(.spring(duration: 0.22)) {
+              viewModel.openUTSettings()
+            }
+            onMenuTap()
+          }
         )
+
+        if viewModel.selectedTab == .home {
+          homeHeaderBar
+        }
 
         content
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -51,7 +68,9 @@ public struct HomeView: View {
               viewModel.tapFab()
             }
             if expanded {
+              sheetDragOffset = 0
               onFabTap()
+              Task { await viewModel.loadTodayQuestion() }
             }
           }
         )
@@ -59,11 +78,214 @@ public struct HomeView: View {
       .background(Tokens.colorBgPage.ignoresSafeArea())
 
       if viewModel.isRecordMenuExpanded {
-        recordSpeedDialOverlay
+        sheetOverlay(
+          dismissLabel: "남기기 시트 닫기",
+          dragOffset: $sheetDragOffset,
+          dimZIndex: 1,
+          sheetZIndex: 2,
+          onDismiss: closeSheet
+        ) {
+          RecordSheet(
+            question: sheetQuestion,
+            items: HomeRecordAction.allCases.map(\.sheetItem),
+            onQuestionAction: {
+              let action = withAnimation(.spring(duration: 0.2)) {
+                viewModel.selectQuestionAction()
+              }
+              if let action {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                  viewModel.openTodayQuestion(for: action)
+                }
+                onQuestionAction(action)
+              }
+            },
+            onSelectItem: { item in
+              guard let action = HomeRecordAction(rawValue: item.id) else { return }
+              let selected = withAnimation(.spring(duration: 0.2)) {
+                viewModel.selectRecordAction(action)
+              }
+              if selected {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                  viewModel.openPhotoCompose()
+                }
+                onRecordAction(action)
+              }
+            }
+          )
+        }
+      }
+
+      if viewModel.isEmotionReplySheetPresented {
+        sheetOverlay(
+          dismissLabel: "감정 답장 시트 닫기",
+          dragOffset: $replySheetDragOffset,
+          dimZIndex: 3,
+          sheetZIndex: 4,
+          onDismiss: closeReplySheet
+        ) {
+          emotionReplySheetContent
+        }
+      }
+
+      if viewModel.emotionCallState.isPresented {
+        emotionCallOverlay
           .transition(.opacity)
+          .zIndex(5)
+      }
+
+      if let record = viewModel.selectedRecordForDetail {
+        sheetOverlay(
+          dismissLabel: "기록 상세 시트 닫기",
+          dragOffset: $detailSheetDragOffset,
+          dimZIndex: 6,
+          sheetZIndex: 7,
+          onDismiss: { _ in
+            withAnimation(.spring(duration: 0.2)) {
+              viewModel.closeRecordDetail()
+            }
+          }
+        ) {
+          UTRecordDetailSheet(
+            record: record,
+            hasAnsweredTodayQuestion: viewModel.hasAnsweredTodayQuestion,
+            onOpenTodayQuestion: {
+              withAnimation(.easeInOut(duration: 0.22)) {
+                viewModel.openTodayQuestionFromDetail()
+              }
+            },
+            onClose: {
+              withAnimation(.spring(duration: 0.2)) {
+                viewModel.closeRecordDetail()
+              }
+            }
+          )
+        }
+      }
+
+      if let questionMode = viewModel.todayQuestionSheetMode {
+        UTTodayQuestionSheet(
+          question: viewModel.currentTodayQuestion,
+          partnerName: viewModel.partnerName,
+          mode: questionMode,
+          myAnswer: viewModel.myTodayQuestionAnswer,
+          partnerAnswer: viewModel.partnerTodayQuestionAnswer,
+          selectedReactions: viewModel.selectedQuestionReactions,
+          comments: viewModel.todayQuestionComments,
+          onSubmitAnswer: { answer, attachPhoto in
+            withAnimation(.spring(duration: 0.25)) {
+              viewModel.submitTodayQuestionAnswer(answer, attachPhoto: attachPhoto)
+            }
+          },
+          onToggleReaction: { reaction in
+            viewModel.toggleQuestionReaction(reaction)
+          },
+          onSendComment: { comment in
+            viewModel.addQuestionComment(comment)
+          },
+          onClose: {
+            withAnimation(.easeInOut(duration: 0.2)) {
+              viewModel.closeTodayQuestionSheet()
+            }
+          }
+        )
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+        .zIndex(9)
+      }
+
+      if viewModel.isPhotoComposePresented {
+        UTPhotoComposeSheet(
+          todayQuestionPrompt: viewModel.currentTodayQuestion.content,
+          onSubmit: { photos, caption, asTodayQuestionAnswer in
+            withAnimation(.spring(duration: 0.25)) {
+              viewModel.submitPhotoRecords(
+                photos: photos,
+                caption: caption,
+                asTodayQuestionAnswer: asTodayQuestionAnswer
+              )
+            }
+          },
+          onClose: {
+            withAnimation(.easeInOut(duration: 0.2)) {
+              viewModel.closePhotoCompose()
+            }
+          }
+        )
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+        .zIndex(11)
+      }
+
+      if viewModel.isUTSettingsPresented {
+        sheetOverlay(
+          dismissLabel: "UT 설정 시트 닫기",
+          dragOffset: $settingsSheetDragOffset,
+          dimZIndex: 12,
+          sheetZIndex: 13,
+          onDismiss: { _ in
+            withAnimation(.spring(duration: 0.2)) {
+              viewModel.closeUTSettings()
+            }
+          }
+        ) {
+          UTSettingsSheet(
+            currentVariant: viewModel.homeVariant,
+            onReplayOnboarding: {
+              withAnimation(.easeInOut(duration: 0.25)) {
+                viewModel.replayOnboarding()
+              }
+            },
+            onSelectVariant: { variant in
+              withAnimation(.easeInOut(duration: 0.2)) {
+                viewModel.selectHomeVariant(variant)
+              }
+            },
+            onClose: {
+              withAnimation(.spring(duration: 0.2)) {
+                viewModel.closeUTSettings()
+              }
+            }
+          )
+        }
+      }
+
+      if viewModel.isOnboardingPresented {
+        UTOnboardingView(
+          onComplete: {
+            withAnimation(.easeInOut(duration: 0.25)) {
+              viewModel.completeOnboarding()
+            }
+          },
+          onSkip: {
+            withAnimation(.easeInOut(duration: 0.25)) {
+              viewModel.skipOnboarding()
+            }
+          }
+        )
+        .id(viewModel.onboardingSessionId)
+        .transition(.opacity)
+        .zIndex(14)
+      }
+
+      if let toast = viewModel.toast {
+        VStack {
+          Spacer()
+          CoupleToast(message: toast.message, style: toast.style)
+            .padding(.horizontal, Tokens.spacingMl)
+            .padding(.bottom, Tokens.spacingXl)
+        }
+        .allowsHitTesting(false)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .zIndex(15)
       }
     }
     .task { await viewModel.load() }
+    .task(id: viewModel.toast?.id) {
+      guard let toastId = viewModel.toast?.id else { return }
+      try? await Task.sleep(for: .milliseconds(2500))
+      guard !Task.isCancelled, viewModel.toast?.id == toastId else { return }
+      withAnimation(.easeOut(duration: 0.2)) {
+        viewModel.dismissToast()
+      }
+    }
   }
 
   private var unreadNotificationCount: Int {
@@ -75,14 +297,113 @@ public struct HomeView: View {
 
   @ViewBuilder
   private var content: some View {
-    switch viewModel.state {
-    case .loading:
-      loadingView
-    case .loaded(let summary):
-      loadedView(summary)
-    case .failed:
-      failedView
+    if viewModel.selectedTab == .record {
+      UTJournalView(
+        records: viewModel.journalRecords,
+        selectedDay: viewModel.selectedDiaryDay,
+        onSelectDay: { day in
+          viewModel.selectDiaryDay(day)
+        },
+        onSelectRecord: { record in
+          detailSheetDragOffset = 0
+          withAnimation(.spring(duration: 0.22)) {
+            viewModel.openRecordDetail(record)
+          }
+        },
+        onTapQuestion: {
+          withAnimation(.easeInOut(duration: 0.22)) {
+            viewModel.openTodayQuestion(
+              for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
+            )
+          }
+        }
+      )
+    } else {
+      switch viewModel.state {
+      case .loading:
+        loadingView
+      case .loaded(let summary):
+        switch viewModel.homeVariant {
+        case .variantA:
+          loadedView(summary)
+        case .variantB:
+          UTHomeVariantBView(
+            summary: summary,
+            selectedFilter: viewModel.variantBRecordFilter,
+            records: viewModel.filteredVariantBRecords,
+            myAnswer: viewModel.myTodayQuestionAnswer,
+            onSelectFilter: { filter in
+              viewModel.selectVariantBFilter(filter)
+            },
+            onSelectRecord: { record in
+              detailSheetDragOffset = 0
+              withAnimation(.spring(duration: 0.22)) {
+                viewModel.openRecordDetail(record)
+              }
+            },
+            onTapQuestion: {
+              withAnimation(.easeInOut(duration: 0.22)) {
+                viewModel.openTodayQuestion(
+                  for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
+                )
+              }
+            },
+            onTapPartnerAvatar: {
+              Task { await viewModel.openEmotionCall() }
+            }
+          )
+        }
+      case .failed:
+        failedView
+      }
     }
+  }
+
+  @ViewBuilder
+  private var homeHeaderBar: some View {
+    if viewModel.homeVariant == .variantB, case .loaded(let summary) = viewModel.state {
+      HStack(alignment: .center, spacing: Tokens.spacingSm) {
+        Text("함께한 지 D+\(summary.daysTogether)")
+          .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
+          .foregroundStyle(Tokens.colorTextTitle)
+          .lineLimit(1)
+        Spacer(minLength: Tokens.spacingSm)
+        homeVariantToggle
+      }
+      .padding(.horizontal, Tokens.spacingMl)
+      .padding(.bottom, Tokens.spacingXs)
+    } else {
+      homeVariantToggle
+        .padding(.horizontal, Tokens.spacingMl)
+        .padding(.bottom, Tokens.spacingXs)
+    }
+  }
+
+  private var homeVariantToggle: some View {
+    HStack(spacing: Tokens.spacingXxs) {
+      ForEach(HomeVariant.allCases, id: \.self) { variant in
+        let isSelected = viewModel.homeVariant == variant
+        Button {
+          withAnimation(.easeInOut(duration: 0.2)) {
+            viewModel.selectHomeVariant(variant)
+          }
+        } label: {
+          Text(variant.title)
+            .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
+            .foregroundStyle(isSelected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Tokens.spacingXs)
+            .background(
+              RoundedRectangle(cornerRadius: Tokens.radiusFull)
+                .fill(isSelected ? Tokens.colorBgSurface : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(Tokens.spacingXxs)
+    .background(RoundedRectangle(cornerRadius: Tokens.radiusFull).fill(Tokens.colorBgMuted))
+    .frame(maxWidth: 136)
   }
 
   private var loadingView: some View {
@@ -99,16 +420,30 @@ public struct HomeView: View {
   private func loadedView(_ summary: HomeSummary) -> some View {
     VStack(spacing: Tokens.spacingLg) {
       HStack(alignment: .top) {
-        VStack(spacing: Tokens.spacingXs) {
-          CharacterAvatarView(
-            assetKey: summary.partnerCharacterAssetKey,
-            size: 64,
-            isPrimary: false
-          )
-          Text("\(summary.partnerName)♥")
-            .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeCaption))
-            .foregroundStyle(Tokens.colorTextTitle)
+        let unreadEmotion = viewModel.unreadReceivedEmotion
+        Button {
+          Task { await viewModel.openEmotionCall() }
+        } label: {
+          VStack(spacing: Tokens.spacingXs) {
+            CharacterAvatarView(
+              assetKey: summary.partnerCharacterAssetKey,
+              size: 64,
+              isPrimary: false,
+              isHighlighted: unreadEmotion != nil,
+              badgeIconName: unreadEmotion?.type.iconName
+            )
+            Text("\(summary.partnerName)♥")
+              .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeCaption))
+              .foregroundStyle(Tokens.colorTextTitle)
+              .lineLimit(1)
+              .truncationMode(.tail)
+          }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          unreadEmotion.map { "\(summary.partnerName)이 보낸 \($0.type.label) 확인하기" }
+            ?? "\(summary.partnerName)에게 마음 보내기"
+        )
 
         Spacer()
 
@@ -130,17 +465,33 @@ public struct HomeView: View {
 
       VStack(spacing: -Tokens.spacingCompact) {
         ZStack {
-          if let highlight = summary.latestHighlight {
+          switch viewModel.activeBubble {
+          case .receivedEmotion(_, let message, let ctaLabel):
+            SpeechBubble(message: message, ctaLabel: ctaLabel) {
+              replySheetDragOffset = 0
+              withAnimation(.spring(duration: 0.22)) {
+                viewModel.openEmotionReplySheet()
+              }
+            }
+            .padding(.horizontal, Tokens.spacingMl)
+          case .repliedEmotion(let message):
+            SpeechBubble(message: message)
+              .padding(.horizontal, Tokens.spacingMl)
+          case .highlight(let highlight):
             SpeechBubble(
               message: highlight.message,
               ctaLabel: highlight.ctaLabel
             ) {
               if let consumed = viewModel.consumeHighlight() {
+                detailSheetDragOffset = 0
+                withAnimation(.spring(duration: 0.22)) {
+                  viewModel.openHighlightDetail(targetId: consumed.targetId)
+                }
                 onHighlightTap(consumed)
               }
             }
             .padding(.horizontal, Tokens.spacingMl)
-          } else {
+          case nil:
             SpeechBubble(message: " ", ctaLabel: " ") {}
               .padding(.horizontal, Tokens.spacingMl)
               .hidden()
@@ -161,109 +512,146 @@ public struct HomeView: View {
     }
   }
 
-  private var recordSpeedDialOverlay: some View {
-    ZStack(alignment: .bottomTrailing) {
-      Tokens.colorBgDim
-        .ignoresSafeArea()
-        .contentShape(Rectangle())
-        .onTapGesture {
-          withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu(method: .dim)
-          }
-        }
-        .accessibilityLabel("기록 메뉴 닫기")
-        .accessibilityAddTraits(.isButton)
-
-      VStack(spacing: Tokens.spacingCompact) {
-        VStack(spacing: Tokens.spacingSm) {
-          ForEach(HomeRecordAction.allCases, id: \.self) { action in
-            Button {
-              let selected = withAnimation(.spring(duration: 0.2)) {
-                viewModel.selectRecordAction(action)
-              }
-              if selected {
-                onRecordAction(action)
-              }
-            } label: {
-              recordActionIcon(for: action)
-                .foregroundStyle(Tokens.colorIconPrimary)
-                .frame(width: 60, height: 60)
-                .background(Tokens.colorBgSubtle)
-                .clipShape(Circle())
-                .shadow(color: Tokens.colorShadowFab, radius: 3, x: 0, y: 0)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(action.accessibilityTitle)
-          }
-        }
-
-        Button {
-          withAnimation(.spring(duration: 0.2)) {
-            viewModel.closeRecordMenu(method: .chevron)
-          }
-        } label: {
-          speedDialIcon(
-            assetName: "ic_chevron_down",
-            fallbackSystemName: "chevron.down",
-            width: 24,
-            height: 24
-          )
-          .foregroundStyle(Tokens.colorIconInverse)
-          .frame(width: 60, height: 60)
-          .background(Tokens.colorBgInverse)
-          .clipShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("기록 메뉴 닫기")
-      }
-      .padding(.trailing, Tokens.spacingCompact)
-      .padding(.bottom, Tokens.spacingSm)
-    }
-  }
-
   @ViewBuilder
-  private func recordActionIcon(for action: HomeRecordAction) -> some View {
-    switch action {
-    case .question:
-      speedDialIcon(
-        assetName: "ic_record_question",
-        fallbackSystemName: "questionmark.bubble.fill",
-        width: 30,
-        height: 27
-      )
-    case .write:
-      speedDialIcon(
-        assetName: "ic_record_write",
-        fallbackSystemName: "doc.text.fill",
-        width: 28,
-        height: 28
-      )
-    case .doodle:
-      speedDialIcon(
-        assetName: "ic_record_doodle",
-        fallbackSystemName: "scribble.variable",
-        width: 28,
-        height: 28
-      )
-    case .camera:
-      speedDialIcon(
-        assetName: "ic_record_camera",
-        fallbackSystemName: "camera.fill",
-        width: 32,
-        height: 32
-      )
-    }
-  }
-
-  @ViewBuilder
-  private func speedDialIcon(
-    assetName: String,
-    fallbackSystemName: String,
-    width: CGFloat,
-    height: CGFloat
+  private func sheetOverlay<SheetContent: View>(
+    dismissLabel: String,
+    dragOffset: Binding<CGFloat>,
+    dimZIndex: Double,
+    sheetZIndex: Double,
+    onDismiss: @escaping (HomeSheetCloseMethod) -> Void,
+    @ViewBuilder content: () -> SheetContent
   ) -> some View {
-    CoupleTemplateIcon(assetName: assetName, fallbackSystemName: fallbackSystemName)
-      .frame(width: width, height: height)
+    Tokens.colorBgDim
+      .ignoresSafeArea()
+      .contentShape(Rectangle())
+      .onTapGesture { onDismiss(.dim) }
+      .accessibilityLabel(dismissLabel)
+      .accessibilityAddTraits(.isButton)
+      .transition(.opacity)
+      .zIndex(dimZIndex)
+
+    VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      content()
+        .offset(y: dragOffset.wrappedValue)
+        .gesture(
+          DragGesture()
+            .onChanged { value in
+              dragOffset.wrappedValue = max(0, value.translation.height)
+            }
+            .onEnded { value in
+              // 시트를 충분히 끌었거나 빠르게 내렸으면 닫는다.
+              if value.translation.height > 80 || value.predictedEndTranslation.height > 200 {
+                onDismiss(.drag)
+              } else {
+                withAnimation(.spring(duration: 0.2)) { dragOffset.wrappedValue = 0 }
+              }
+            }
+        )
+    }
+    .ignoresSafeArea(edges: .bottom)
+    .transition(.move(edge: .bottom))
+    .zIndex(sheetZIndex)
+  }
+
+  private var sheetQuestion: RecordSheetQuestionState {
+    switch viewModel.questionCard {
+    case .loading: .loading
+    case .hidden: .hidden
+    case .loaded(let question): .loaded(question.card(partnerName: viewModel.partnerName))
+    }
+  }
+
+  private func closeSheet(_ method: HomeSheetCloseMethod) {
+    withAnimation(.spring(duration: 0.2)) {
+      viewModel.closeRecordMenu(method: method)
+    }
+  }
+
+  private var emotionCallOverlay: some View {
+    let partnerAssetKey: String =
+      if case .loaded(let summary) = viewModel.state {
+        summary.partnerCharacterAssetKey
+      } else {
+        "character_partner"
+      }
+    let receivedType: EmotionType? =
+      if case .receivedCall(let item) = viewModel.emotionCallState { item.type } else { nil }
+    let selectedType: EmotionType? =
+      if case .sent(let type) = viewModel.emotionCallState { type } else { nil }
+    let subtitle: String =
+      switch viewModel.emotionCallState {
+      case .sent:
+        "\(viewModel.partnerName)에게 마음이 전해졌어요"
+      case .receivedCall(let item):
+        "\(viewModel.partnerName)가 '\(item.type.label)'를 보냈어요"
+      case .send, .closed:
+        "\(viewModel.partnerName)에게 마음을 보내보세요"
+      }
+    let bubbleText: String? =
+      switch viewModel.emotionCallState {
+      case .sent(let type):
+        "\(type.label) \(type.emoji)"
+      case .receivedCall(let item):
+        "\(item.type.label) \(item.type.emoji)"
+      case .send, .closed:
+        nil
+      }
+    let options = EmotionType.allCases.map { type in
+      EmotionOption(
+        id: type.rawValue,
+        label: type.displayLabel(receivedType: receivedType),
+        iconName: type.iconName,
+        accessibilityLabel: type.accessibilityLabel
+      )
+    }
+    return TimedEmotionCallOverlay(
+      partnerName: viewModel.partnerName,
+      partnerAssetKey: partnerAssetKey,
+      subtitle: subtitle,
+      bubbleText: bubbleText,
+      options: options,
+      selectedId: selectedType?.rawValue,
+      highlightedId: receivedType?.rawValue,
+      isSending: viewModel.isSendingEmotion,
+      onSelectOption: { option in
+        guard let type = EmotionType(rawValue: option.id) else { return }
+        Task { await viewModel.sendEmotionFromCall(type) }
+      },
+      onClose: {
+        withAnimation(.easeOut(duration: 0.2)) {
+          viewModel.closeEmotionCall(method: .button)
+        }
+      }
+    )
+  }
+
+  private var emotionReplySheetContent: some View {
+    let receivedType = viewModel.unreadReceivedEmotion?.type
+    let options = EmotionType.allCases.map { type in
+      EmotionOption(
+        id: type.rawValue,
+        label: type.displayLabel(receivedType: receivedType),
+        iconName: type.iconName,
+        accessibilityLabel: type.accessibilityLabel
+      )
+    }
+    return EmotionReplySheet(
+      title: "\(viewModel.partnerName)에게 나도 마음 보내기",
+      options: options,
+      highlightedId: receivedType?.rawValue,
+      isSending: viewModel.isSendingEmotion,
+      onSelectOption: { option in
+        guard let type = EmotionType(rawValue: option.id) else { return }
+        Task { await viewModel.sendEmotionFromReplySheet(type) }
+      }
+    )
+  }
+
+  private func closeReplySheet(_ method: HomeSheetCloseMethod) {
+    withAnimation(.spring(duration: 0.2)) {
+      viewModel.closeEmotionReplySheet(method: method)
+    }
   }
 
   private var failedView: some View {
@@ -281,5 +669,73 @@ public struct HomeView: View {
       .frame(maxWidth: 220)
     }
     .padding(Tokens.spacingLg)
+  }
+}
+
+private struct TimedEmotionCallOverlay: View {
+  let partnerName: String
+  let partnerAssetKey: String
+  let subtitle: String
+  let bubbleText: String?
+  let options: [EmotionOption]
+  let selectedId: String?
+  let highlightedId: String?
+  let isSending: Bool
+  let onSelectOption: (EmotionOption) -> Void
+  let onClose: () -> Void
+  @State private var elapsedSeconds: Int = 0
+
+  var body: some View {
+    EmotionCallOverlay(
+      partnerName: partnerName,
+      partnerAssetKey: partnerAssetKey,
+      elapsedText: formattedElapsed(elapsedSeconds),
+      subtitle: subtitle,
+      bubbleText: bubbleText,
+      options: options,
+      selectedId: selectedId,
+      highlightedId: highlightedId,
+      isSending: isSending,
+      onSelectOption: onSelectOption,
+      onClose: onClose
+    )
+    .task {
+      elapsedSeconds = 0
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled else { break }
+        elapsedSeconds += 1
+      }
+    }
+  }
+
+  private func formattedElapsed(_ seconds: Int) -> String {
+    let minutes = seconds / 60
+    let secs = seconds % 60
+    return String(format: "%02d : %02d", minutes, secs)
+  }
+}
+
+extension HomeRecordAction {
+  var sheetItem: RecordSheetItem {
+    switch self {
+    case .photo:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_camera",
+        fallbackSystemName: "camera.fill", iconSize: 32, accessibilityLabel: accessibilityTitle)
+    case .doodle:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_doodle",
+        fallbackSystemName: "scribble.variable", iconSize: 28,
+        accessibilityLabel: accessibilityTitle)
+    case .text:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_write",
+        fallbackSystemName: "doc.text.fill", iconSize: 24, accessibilityLabel: accessibilityTitle)
+    case .voice:
+      RecordSheetItem(
+        id: rawValue, title: title, iconName: "ic_record_voice",
+        fallbackSystemName: "mic.fill", iconSize: 28, accessibilityLabel: accessibilityTitle)
+    }
   }
 }

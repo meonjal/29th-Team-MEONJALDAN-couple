@@ -25,6 +25,18 @@ sample은 user-api 개발 모드에서 명시적으로 켰을 때만 사용한�
 
 스키마 변경 후 `pnpm nx run backend:db-generate`로 SQL을 생성하고 `pnpm nx run backend:db-check`, `pnpm nx run backend:lint-sql`로 검사한다. `pnpm nx e2e backend`는 Docker에서 독립된 테스트 DB를 띄운다.
 
+## 오늘의 질문 API와 개발 시드
+
+`GET /api/questions/today`는 로그인 전까지 `X-User-Id` 헤더로 사용자를 구분한다([ADR 0008](../../../docs/adr/0008-temporary-user-header.md)). 마이그레이션 뒤 개발 DB에 커플 1쌍과 질문 5개를 넣는다. 운영 DB에는 넣지 않는다.
+
+```sh
+pnpm nx run backend:db-seed-dev
+pnpm nx run backend:serve-user-api
+curl -H 'X-User-Id: 6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f' http://localhost:3000/api/questions/today
+```
+
+시드의 사용자는 `6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f`(민수)와 `7a2d3b5f-4c6e-4d8f-8a21-3b4c5d6e7f80`(수지)다. iOS·Android 개발 빌드는 민수로 호출한다. 카드 상태를 바꿔 보려면 `question_answers`에 오늘 배정된 `couple_questions.id`와 사용자 ID를 넣거나 지운다. 시드 SQL은 [scripts/seed-dev.sql](../scripts/seed-dev.sql)에 있다.
+
 ## DB 설명 추가
 
 새 테이블과 컬럼에는 PostgreSQL 설명을 함께 남긴다. 설명만 추가할 때는 다음 명령으로 빈 마이그레이션을 만들고 [기존 예시](../db/migrations/0001_schema_comments.sql)처럼 제한 시간과 COMMENT 문을 작성한다.

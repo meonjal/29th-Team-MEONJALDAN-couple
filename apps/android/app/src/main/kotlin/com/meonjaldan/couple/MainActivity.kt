@@ -12,9 +12,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.meonjaldan.couple.core.designsystem.CoupleTheme
 import com.meonjaldan.couple.feature.home.AnalyticsTracker
+import com.meonjaldan.couple.feature.home.EmotionRepository
 import com.meonjaldan.couple.feature.home.HomeRoute
 import com.meonjaldan.couple.feature.home.HomeViewModel
+import com.meonjaldan.couple.feature.home.PreviewEmotionRepository
 import com.meonjaldan.couple.feature.home.PreviewHomeFetcher
+import com.meonjaldan.couple.feature.home.PreviewTodayQuestionFetcher
+import com.meonjaldan.couple.feature.home.TodayQuestionFetcher
 
 private object AppContainer {
     @Volatile
@@ -25,6 +29,11 @@ private object AppContainer {
             tracker ?: MixpanelAnalyticsTracker(appContext.applicationContext, BuildConfig.MIXPANEL_TOKEN)
                 .also { tracker = it }
         }
+
+    /** UT 시나리오가 로컬 백엔드 없이도 항상 동작하도록 로컬 프리뷰 어댑터를 사용한다. */
+    fun todayQuestionFetcher(): TodayQuestionFetcher = PreviewTodayQuestionFetcher()
+
+    fun emotionRepository(): EmotionRepository = PreviewEmotionRepository()
 }
 
 class MainActivity : ComponentActivity() {
@@ -34,6 +43,8 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(
                     fetcher = PreviewHomeFetcher(),
+                    questionFetcher = AppContainer.todayQuestionFetcher(),
+                    emotionRepository = AppContainer.emotionRepository(),
                     analytics = AppContainer.analyticsTracker(applicationContext),
                 ) as T
         }

@@ -31,7 +31,24 @@ apps/android/
 | `pnpm nx run android:build`  | 디버그 APK 빌드         |
 
 - 에뮬레이터에서 로컬 백엔드는 `http://10.0.2.2:3000/` (`app/build.gradle.kts`의 `API_BASE_URL`).
+- 로그인 전 임시 사용자 ID는 `BuildConfig.DEV_USER_ID`로 넣는다. debug는 개발 시드 사용자, release는 비워 둔다([ADR 0008](../../docs/adr/0008-temporary-user-header.md)).
 - compileSdk는 Compose 요구에 맞춰 37.2다. 부족한 SDK는 첫 빌드 때 자동으로 받는다.
+
+## Play Console 내부 테스트 업로드
+
+main에 머지한 커밋에 `android-v<버전>` 태그를 올리면 `.github/workflows/android-release.yml`이 서명된 Release AAB를 만들어 Google Play Console 내부 테스트(`internal`) 트랙에 올린다.
+
+```sh
+git switch main && git pull
+git tag android-v0.1.0
+git push origin android-v0.1.0
+```
+
+- **비밀 값:** GitHub `play-internal` 환경에 둔다. 이 환경은 `android-v*` 태그에서만 쓸 수 있다.
+  - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+  - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (Google Cloud 서비스 계정 JSON — Play Console에서 릴리스 관리 권한 부여)
+  - `MIXPANEL_TOKEN_PROD`
+- `.jks`·`.keystore` 파일과 비밀번호는 저장소에 커밋하지 않는다. 로컬 Release AAB 빌드는 환경 변수(`ANDROID_KEYSTORE_PATH` 등)를 주입해 `./gradlew :app:bundleRelease`로 실행한다.
 
 ## 테스트
 

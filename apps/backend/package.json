@@ -134,6 +134,13 @@
           "command": "test -n \"$MIGRATION_DATABASE_URL\" && drizzle-kit migrate --config=apps/backend/drizzle.config.ts"
         }
       },
+      "db-seed-dev": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "node apps/backend/scripts/seed-dev.mjs"
+        }
+      },
       "lint-sql": {
         "executor": "nx:run-commands",
         "cache": false,
