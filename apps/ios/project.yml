@@ -79,3 +79,27 @@ targets:
           DEVELOPMENT_TEAM: DB2QTSWS2C
           CODE_SIGN_IDENTITY: Apple Distribution
           PROVISIONING_PROFILE_SPECIFIER: Couple App Store
+  CoupleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Couple
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.meonjal.couple.uitests
+        TEST_TARGET_NAME: Couple
+        TARGETED_DEVICE_FAMILY: '1'
+schemes:
+  Couple:
+    build:
+      targets:
+        Couple: all
+  CoupleUT:
+    build:
+      targets:
+        Couple: all
+        CoupleUITests: [test]
+    test:
+      targets: [CoupleUITests]
