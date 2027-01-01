@@ -11,18 +11,14 @@ import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.meonjaldan.couple.core.designsystem.CoupleTheme
-import com.meonjaldan.couple.core.network.ApiServices
 import com.meonjaldan.couple.feature.home.AnalyticsTracker
-import com.meonjaldan.couple.feature.home.ApiEmotionRepository
-import com.meonjaldan.couple.feature.home.ApiTodayQuestionFetcher
 import com.meonjaldan.couple.feature.home.EmotionRepository
 import com.meonjaldan.couple.feature.home.HomeRoute
 import com.meonjaldan.couple.feature.home.HomeViewModel
+import com.meonjaldan.couple.feature.home.PreviewEmotionRepository
 import com.meonjaldan.couple.feature.home.PreviewHomeFetcher
+import com.meonjaldan.couple.feature.home.PreviewTodayQuestionFetcher
 import com.meonjaldan.couple.feature.home.TodayQuestionFetcher
-import com.meonjaldan.couple.feature.home.UnavailableEmotionRepository
-import com.meonjaldan.couple.feature.home.UnavailableTodayQuestionFetcher
-import java.util.UUID
 
 private object AppContainer {
     @Volatile
@@ -34,26 +30,10 @@ private object AppContainer {
                 .also { tracker = it }
         }
 
-    private val apiServices by lazy { ApiServices(BuildConfig.API_BASE_URL) }
+    /** UT 시나리오가 로컬 백엔드 없이도 항상 동작하도록 로컬 프리뷰 어댑터를 사용한다. */
+    fun todayQuestionFetcher(): TodayQuestionFetcher = PreviewTodayQuestionFetcher()
 
-    /** 로그인 전에는 빌드 설정의 개발 사용자로 오늘의 질문을 부른다(ADR 0008). */
-    fun todayQuestionFetcher(): TodayQuestionFetcher {
-        val userId = runCatching { UUID.fromString(BuildConfig.DEV_USER_ID) }.getOrNull()
-        return if (userId != null) {
-            ApiTodayQuestionFetcher(apiServices.question, userId)
-        } else {
-            UnavailableTodayQuestionFetcher
-        }
-    }
-
-    fun emotionRepository(): EmotionRepository {
-        val userId = runCatching { UUID.fromString(BuildConfig.DEV_USER_ID) }.getOrNull()
-        return if (userId != null) {
-            ApiEmotionRepository(apiServices.emotion, userId)
-        } else {
-            UnavailableEmotionRepository
-        }
-    }
+    fun emotionRepository(): EmotionRepository = PreviewEmotionRepository()
 }
 
 class MainActivity : ComponentActivity() {

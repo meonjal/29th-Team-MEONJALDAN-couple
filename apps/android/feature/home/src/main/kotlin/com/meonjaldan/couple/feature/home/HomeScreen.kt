@@ -90,6 +90,16 @@ fun HomeRoute(
     val isSendingEmotion by viewModel.isSendingEmotion.collectAsState()
     val repliedEmotionBubbleText by viewModel.repliedEmotionBubbleText.collectAsState()
     val toast by viewModel.toast.collectAsState()
+    val showOnboarding by viewModel.showOnboarding.collectAsState()
+    val homeVariant by viewModel.homeVariant.collectAsState()
+    val variantBFilter by viewModel.variantBFilter.collectAsState()
+    val diaryRecords by viewModel.diaryRecords.collectAsState()
+    val activeUtSheet by viewModel.activeUtSheet.collectAsState()
+    val currentTodayQuestion by viewModel.currentTodayQuestion.collectAsState()
+    val myTodayAnswer by viewModel.myTodayAnswer.collectAsState()
+    val myTodayAnswerHasPhoto by viewModel.myTodayAnswerHasPhoto.collectAsState()
+    val selectedQuestionReactions by viewModel.selectedQuestionReactions.collectAsState()
+    val questionComments by viewModel.questionComments.collectAsState()
     LaunchedEffect(viewModel) { viewModel.loadIfNeeded() }
 
     LaunchedEffect(toast?.id) {
@@ -113,9 +123,22 @@ fun HomeRoute(
         isEmotionReplySheetPresented = isEmotionReplySheetPresented,
         isSendingEmotion = isSendingEmotion,
         toast = toast,
+        showOnboarding = showOnboarding,
+        homeVariant = homeVariant,
+        variantBFilter = variantBFilter,
+        diaryRecords = diaryRecords,
+        activeUtSheet = activeUtSheet,
+        currentTodayQuestion = currentTodayQuestion,
+        myTodayAnswer = myTodayAnswer,
+        myTodayAnswerHasPhoto = myTodayAnswerHasPhoto,
+        selectedQuestionReactions = selectedQuestionReactions,
+        questionComments = questionComments,
         onRetry = viewModel::load,
         onNotificationTap = onNotificationTap,
-        onMenuTap = onMenuTap,
+        onMenuTap = {
+            viewModel.openUtSettings()
+            onMenuTap()
+        },
         onSelectTab = { tab ->
             viewModel.selectTab(tab)
             onSelectTab(tab)
@@ -128,14 +151,21 @@ fun HomeRoute(
         onCloseRecordMenu = viewModel::closeRecordMenu,
         onRecordAction = { action ->
             if (viewModel.selectRecordAction(action)) {
+                viewModel.handleRecordActionForUt(action)
                 onRecordAction(action)
             }
         },
         onQuestionAction = {
-            viewModel.selectQuestionAction()?.let(onQuestionAction)
+            viewModel.selectQuestionAction()?.let { action ->
+                viewModel.handleTodayQuestionAction(action)
+                onQuestionAction(action)
+            }
         },
         onHighlightTap = {
-            viewModel.consumeHighlight()?.let(onHighlightTap)
+            viewModel.consumeHighlight()?.let { highlight ->
+                viewModel.openPartnerLatestRecord(highlight.targetId)
+                onHighlightTap(highlight)
+            }
         },
         onPartnerAvatarTap = viewModel::openEmotionCall,
         onOpenEmotionReplySheet = viewModel::openEmotionReplySheet,
@@ -143,6 +173,18 @@ fun HomeRoute(
         onCloseEmotionCall = viewModel::closeEmotionCall,
         onSendEmotionFromReplySheet = viewModel::sendEmotionFromReplySheet,
         onCloseEmotionReplySheet = viewModel::closeEmotionReplySheet,
+        onCompleteOnboarding = viewModel::completeOnboarding,
+        onReplayOnboarding = viewModel::openOnboarding,
+        onSelectHomeVariant = viewModel::selectHomeVariant,
+        onSelectVariantBFilter = viewModel::selectVariantBFilter,
+        onRecordTap = viewModel::openRecordDetail,
+        onGoToTodayQuestion = viewModel::openTodayQuestionFromDetail,
+        onSubmitTodayQuestionAnswer = viewModel::submitTodayQuestionAnswer,
+        onToggleQuestionReaction = viewModel::toggleQuestionReaction,
+        onAddQuestionComment = viewModel::addQuestionComment,
+        onResetTodayQuestion = viewModel::resetTodayQuestionForUt,
+        onSubmitPhotoRecord = viewModel::submitPhotoRecord,
+        onCloseUtSheet = viewModel::closeUtSheet,
     )
 }
 
@@ -167,6 +209,22 @@ fun HomeScreen(
     isEmotionReplySheetPresented: Boolean = false,
     isSendingEmotion: Boolean = false,
     toast: HomeToast? = null,
+    showOnboarding: Boolean = false,
+    homeVariant: HomeVariant = HomeVariant.VariantA,
+    variantBFilter: VariantBRecordFilter = VariantBRecordFilter.All,
+    diaryRecords: List<UtDiaryRecord> = emptyList(),
+    activeUtSheet: UtActiveSheet = UtActiveSheet.None,
+    currentTodayQuestion: TodayQuestion =
+        TodayQuestion(
+            number = 23,
+            content = "요즘 나를 가장 설레게 하는 순간은 언제야?",
+            myAnswered = false,
+            partnerAnswered = true,
+        ),
+    myTodayAnswer: String? = null,
+    myTodayAnswerHasPhoto: Boolean = true,
+    selectedQuestionReactions: Set<String> = emptySet(),
+    questionComments: List<UtQuestionComment> = emptyList(),
     onNotificationTap: () -> Unit = {},
     onMenuTap: () -> Unit = {},
     onSelectTab: (BottomNavTab) -> Unit = {},
@@ -181,10 +239,23 @@ fun HomeScreen(
     onCloseEmotionCall: (EmotionCallCloseMethod) -> Unit = {},
     onSendEmotionFromReplySheet: (EmotionType) -> Unit = {},
     onCloseEmotionReplySheet: (HomeSheetCloseMethod) -> Unit = {},
+    onCompleteOnboarding: () -> Unit = {},
+    onReplayOnboarding: () -> Unit = {},
+    onSelectHomeVariant: (HomeVariant) -> Unit = {},
+    onSelectVariantBFilter: (VariantBRecordFilter) -> Unit = {},
+    onRecordTap: (UtDiaryRecord) -> Unit = {},
+    onGoToTodayQuestion: () -> Unit = {},
+    onSubmitTodayQuestionAnswer: (String, Boolean) -> Unit = { _, _ -> },
+    onToggleQuestionReaction: (String) -> Unit = {},
+    onAddQuestionComment: (String) -> Unit = {},
+    onResetTodayQuestion: () -> Unit = {},
+    onSubmitPhotoRecord: (List<UtPhotoAsset>, String, Boolean) -> Unit = { _, _, _ -> },
+    onCloseUtSheet: () -> Unit = {},
 ) {
     val unreadCount = (state as? HomeUiState.Loaded)?.summary?.unreadNotificationCount ?: 0
     val loadedSummary = (state as? HomeUiState.Loaded)?.summary
-    val partnerName = loadedSummary?.partnerName ?: "상대"
+    val myName = loadedSummary?.myName ?: UtSampleData.MY_NAME
+    val partnerName = loadedSummary?.partnerName ?: UtSampleData.PARTNER_NAME
     val partnerAssetKey = loadedSummary?.partnerCharacterAssetKey ?: "character_partner"
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -201,28 +272,63 @@ fun HomeScreen(
                 onMenuTap = onMenuTap,
             )
 
+            if (selectedTab == BottomNavTab.Home && state is HomeUiState.Loaded) {
+                HomeVariantToggle(
+                    selectedVariant = homeVariant,
+                    onSelectVariant = onSelectHomeVariant,
+                )
+            }
+
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                when (state) {
-                    HomeUiState.Loading -> {
-                        HomeLoadingContent()
-                    }
+                if (selectedTab == BottomNavTab.Record) {
+                    UtRecordTabContent(
+                        partnerName = partnerName,
+                        records = diaryRecords,
+                        onRecordTap = onRecordTap,
+                        myName = myName,
+                        onQuestionTap = onGoToTodayQuestion,
+                    )
+                } else {
+                    when (state) {
+                        HomeUiState.Loading -> {
+                            HomeLoadingContent()
+                        }
 
-                    is HomeUiState.Loaded -> {
-                        HomeLoadedContent(
-                            summary = state.summary,
-                            unreadEmotion = unreadEmotion,
-                            activeBubble = activeBubble,
-                            onPartnerAvatarTap = onPartnerAvatarTap,
-                            onOpenEmotionReplySheet = onOpenEmotionReplySheet,
-                            onHighlightTap = onHighlightTap,
-                        )
-                    }
+                        is HomeUiState.Loaded -> {
+                            when (homeVariant) {
+                                HomeVariant.VariantA -> {
+                                    HomeLoadedContent(
+                                        summary = state.summary,
+                                        unreadEmotion = unreadEmotion,
+                                        activeBubble = activeBubble,
+                                        onPartnerAvatarTap = onPartnerAvatarTap,
+                                        onOpenEmotionReplySheet = onOpenEmotionReplySheet,
+                                        onHighlightTap = onHighlightTap,
+                                    )
+                                }
 
-                    HomeUiState.Failed -> {
-                        HomeFailedContent(onRetry = onRetry)
+                                HomeVariant.VariantB -> {
+                                    HomeVariantBContent(
+                                        partnerName = state.summary.partnerName,
+                                        daysTogether = state.summary.daysTogether,
+                                        records = diaryRecords,
+                                        selectedFilter = variantBFilter,
+                                        onSelectFilter = onSelectVariantBFilter,
+                                        onRecordTap = onRecordTap,
+                                        todayQuestion = currentTodayQuestion,
+                                        myTodayAnswer = myTodayAnswer,
+                                        onQuestionTap = onGoToTodayQuestion,
+                                    )
+                                }
+                            }
+                        }
+
+                        HomeUiState.Failed -> {
+                            HomeFailedContent(onRetry = onRetry)
+                        }
                     }
                 }
             }
@@ -242,7 +348,15 @@ fun HomeScreen(
             onCloseEmotionReplySheet(HomeSheetCloseMethod.Back)
         }
 
-        BackHandler(enabled = isRecordMenuExpanded && !isEmotionReplySheetPresented && !emotionCallState.isPresented) {
+        BackHandler(enabled = activeUtSheet !is UtActiveSheet.None && !emotionCallState.isPresented) {
+            onCloseUtSheet()
+        }
+
+        BackHandler(
+            enabled =
+                isRecordMenuExpanded && activeUtSheet is UtActiveSheet.None && !isEmotionReplySheetPresented &&
+                    !emotionCallState.isPresented,
+        ) {
             onCloseRecordMenu(HomeSheetCloseMethod.Back)
         }
 
@@ -306,6 +420,119 @@ fun HomeScreen(
                 isSending = isSendingEmotion,
                 onSelectEmotion = onSendEmotionFromCall,
                 onClose = { onCloseEmotionCall(EmotionCallCloseMethod.Button) },
+            )
+        }
+
+        val isBottomUtSheet =
+            activeUtSheet is UtActiveSheet.RecordDetail || activeUtSheet is UtActiveSheet.Settings
+        var lastBottomUtSheet by remember { mutableStateOf<UtActiveSheet>(UtActiveSheet.None) }
+        if (isBottomUtSheet) {
+            lastBottomUtSheet = activeUtSheet
+        }
+        HomeDraggableSheetOverlay(
+            visible = isBottomUtSheet,
+            dismissDescription = "시트 닫기",
+            dragLabel = "utSheetDrag",
+            onDismiss = { onCloseUtSheet() },
+        ) { sheetModifier ->
+            when (val sheet = lastBottomUtSheet) {
+                is UtActiveSheet.RecordDetail -> {
+                    UtRecordDetailSheet(
+                        record = sheet.record,
+                        hasAnsweredTodayQuestion = currentTodayQuestion.myAnswered,
+                        onGoToTodayQuestion = onGoToTodayQuestion,
+                        onDismiss = onCloseUtSheet,
+                        modifier = sheetModifier,
+                    )
+                }
+
+                UtActiveSheet.Settings -> {
+                    UtSettingsSheet(
+                        selectedVariant = homeVariant,
+                        onReplayOnboarding = onReplayOnboarding,
+                        onSelectVariant = onSelectHomeVariant,
+                        onResetTodayQuestion = onResetTodayQuestion,
+                        onDismiss = onCloseUtSheet,
+                        modifier = sheetModifier,
+                    )
+                }
+
+                UtActiveSheet.QuestionAnswer,
+                UtActiveSheet.QuestionReveal,
+                UtActiveSheet.PhotoCompose,
+                UtActiveSheet.None,
+                -> {
+                    Unit
+                }
+            }
+        }
+
+        val isFullScreenUtModal =
+            activeUtSheet is UtActiveSheet.QuestionAnswer ||
+                activeUtSheet is UtActiveSheet.QuestionReveal ||
+                activeUtSheet is UtActiveSheet.PhotoCompose
+        var lastFullScreenUtModal by remember { mutableStateOf<UtActiveSheet>(UtActiveSheet.None) }
+        if (isFullScreenUtModal) {
+            lastFullScreenUtModal = activeUtSheet
+        }
+        AnimatedVisibility(
+            visible = isFullScreenUtModal,
+            modifier = Modifier.zIndex(15f),
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        ) {
+            when (lastFullScreenUtModal) {
+                UtActiveSheet.QuestionAnswer -> {
+                    TodayQuestionAnswerScreen(
+                        question = currentTodayQuestion,
+                        partnerName = partnerName,
+                        onSubmitAnswer = onSubmitTodayQuestionAnswer,
+                        onDismiss = onCloseUtSheet,
+                    )
+                }
+
+                UtActiveSheet.QuestionReveal -> {
+                    TodayQuestionRevealScreen(
+                        question = currentTodayQuestion,
+                        myName = myName,
+                        partnerName = partnerName,
+                        myAnswer = myTodayAnswer ?: "너랑 데이트 하러 가는 모든 순간이 설레 꺆 ><",
+                        myAnswerHasPhoto = myTodayAnswerHasPhoto,
+                        partnerAnswer = UtSampleData.PARTNER_TODAY_ANSWER,
+                        selectedReactions = selectedQuestionReactions,
+                        comments = questionComments,
+                        onToggleReaction = onToggleQuestionReaction,
+                        onSubmitComment = onAddQuestionComment,
+                        onDismiss = onCloseUtSheet,
+                    )
+                }
+
+                UtActiveSheet.PhotoCompose -> {
+                    PhotoComposeScreen(
+                        todayQuestion = currentTodayQuestion,
+                        onSubmitPhoto = onSubmitPhotoRecord,
+                        onDismiss = onCloseUtSheet,
+                    )
+                }
+
+                is UtActiveSheet.RecordDetail,
+                UtActiveSheet.Settings,
+                UtActiveSheet.None,
+                -> {
+                    Unit
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showOnboarding,
+            modifier = Modifier.zIndex(20f),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            UtOnboardingScreen(
+                onFinish = onCompleteOnboarding,
+                onSkip = onCompleteOnboarding,
             )
         }
 

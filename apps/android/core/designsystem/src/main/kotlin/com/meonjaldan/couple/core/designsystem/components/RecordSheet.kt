@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,6 +88,7 @@ fun RecordSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = Tokens.radiusXxl, topEnd = Tokens.radiusXxl))
                 .background(Tokens.colorBgSurface)
+                .navigationBarsPadding()
                 .padding(
                     start = Tokens.spacingMd,
                     end = Tokens.spacingMd,
@@ -262,6 +266,7 @@ private fun LoadedQuestion(
                 fontSize = Tokens.fontSizeSubtitle,
                 lineHeight = 26.sp,
                 color = Tokens.colorTextPrimary,
+                style = TextStyle(lineBreak = LineBreak.Heading),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

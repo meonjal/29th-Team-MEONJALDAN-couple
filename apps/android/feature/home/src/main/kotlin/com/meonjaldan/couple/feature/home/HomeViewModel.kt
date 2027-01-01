@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 enum class HomeHighlightType {
     DIARY,
@@ -69,8 +70,8 @@ fun interface HomeFetcher {
 class PreviewHomeFetcher : HomeFetcher {
     override suspend fun fetchHome(): HomeSummary =
         HomeSummary(
-            myName = "지민",
-            partnerName = "서준",
+            myName = UtSampleData.MY_NAME,
+            partnerName = UtSampleData.PARTNER_NAME,
             daysTogether = 128,
             unreadNotificationCount = 2,
             myCharacterAssetKey = "character_me",
@@ -78,7 +79,7 @@ class PreviewHomeFetcher : HomeFetcher {
             latestHighlight =
                 HomeHighlight(
                     type = HomeHighlightType.DIARY,
-                    message = "서준님이 오늘의 일기를 남겼어요",
+                    message = "수지가 오늘의 일기를 남겼어요",
                     ctaLabel = "읽기",
                     targetId = "diary-2026-12-20",
                 ),
@@ -134,9 +135,50 @@ class HomeViewModel(
     private val _toast = MutableStateFlow<HomeToast?>(null)
     val toast: StateFlow<HomeToast?> = _toast.asStateFlow()
 
+    private val _showOnboarding = MutableStateFlow(true)
+    val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
+
+    private val _homeVariant = MutableStateFlow(HomeVariant.VariantA)
+    val homeVariant: StateFlow<HomeVariant> = _homeVariant.asStateFlow()
+
+    private val _variantBFilter = MutableStateFlow(VariantBRecordFilter.All)
+    val variantBFilter: StateFlow<VariantBRecordFilter> = _variantBFilter.asStateFlow()
+
+    private val _diaryRecords = MutableStateFlow(UtSampleData.defaultRecords())
+    val diaryRecords: StateFlow<List<UtDiaryRecord>> = _diaryRecords.asStateFlow()
+
+    private val _activeUtSheet = MutableStateFlow<UtActiveSheet>(UtActiveSheet.None)
+    val activeUtSheet: StateFlow<UtActiveSheet> = _activeUtSheet.asStateFlow()
+
+    private val _currentTodayQuestion =
+        MutableStateFlow(
+            TodayQuestion(
+                number = 23,
+                content = "요즘 나를 가장 설레게 하는 순간은 언제야?",
+                myAnswered = false,
+                partnerAnswered = true,
+            ),
+        )
+    val currentTodayQuestion: StateFlow<TodayQuestion> = _currentTodayQuestion.asStateFlow()
+
+    private val _myTodayAnswer = MutableStateFlow<String?>(null)
+    val myTodayAnswer: StateFlow<String?> = _myTodayAnswer.asStateFlow()
+
+    private val _myTodayAnswerHasPhoto = MutableStateFlow(true)
+    val myTodayAnswerHasPhoto: StateFlow<Boolean> = _myTodayAnswerHasPhoto.asStateFlow()
+
+    private val _selectedQuestionReactions = MutableStateFlow<Set<String>>(emptySet())
+    val selectedQuestionReactions: StateFlow<Set<String>> = _selectedQuestionReactions.asStateFlow()
+
+    private val _questionComments = MutableStateFlow<List<UtQuestionComment>>(emptyList())
+    val questionComments: StateFlow<List<UtQuestionComment>> = _questionComments.asStateFlow()
+
     /** 카드의 상대 이름. 홈 요약을 아직 못 받았으면 "상대"로 쓴다. */
     val partnerName: String
         get() = (_state.value as? HomeUiState.Loaded)?.summary?.partnerName ?: "상대"
+
+    val myName: String
+        get() = (_state.value as? HomeUiState.Loaded)?.summary?.myName ?: UtSampleData.MY_NAME
 
     val unreadReceivedEmotion: EmotionItem?
         get() = _latestReceivedEmotion.value?.takeIf { it.isUnread }
@@ -235,12 +277,18 @@ class HomeViewModel(
 
     private fun loadTodayQuestion() {
         questionJob?.cancel()
+        if (_myTodayAnswer.value != null) {
+            _questionCard.value = TodayQuestionCardState.Loaded(_currentTodayQuestion.value)
+            return
+        }
         _questionCard.value = TodayQuestionCardState.Loading
         questionJob =
             viewModelScope.launch {
                 _questionCard.value =
                     try {
-                        TodayQuestionCardState.Loaded(questionFetcher.fetchTodayQuestion())
+                        val fetched = questionFetcher.fetchTodayQuestion()
+                        _currentTodayQuestion.value = fetched
+                        TodayQuestionCardState.Loaded(fetched)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -478,6 +526,211 @@ class HomeViewModel(
 
     fun dismissToast() {
         _toast.value = null
+    }
+
+    fun completeOnboarding() {
+        _showOnboarding.value = false
+    }
+
+    fun openOnboarding() {
+        _activeUtSheet.value = UtActiveSheet.None
+        _showOnboarding.value = true
+    }
+
+    fun selectHomeVariant(variant: HomeVariant) {
+        _homeVariant.value = variant
+    }
+
+    fun selectVariantBFilter(filter: VariantBRecordFilter) {
+        _variantBFilter.value = filter
+    }
+
+    fun openUtSettings() {
+        _activeUtSheet.value = UtActiveSheet.Settings
+    }
+
+    fun openRecordDetail(record: UtDiaryRecord) {
+        _activeUtSheet.value = UtActiveSheet.RecordDetail(record)
+    }
+
+    fun openPartnerLatestRecord(targetId: String? = null) {
+        val records = _diaryRecords.value
+        val matched =
+            records.firstOrNull { it.id == targetId }
+                ?: records.firstOrNull { !it.isMine }
+                ?: records.firstOrNull()
+                ?: return
+        _activeUtSheet.value = UtActiveSheet.RecordDetail(matched)
+    }
+
+    fun openTodayQuestionFromDetail() {
+        _activeUtSheet.value =
+            if (_currentTodayQuestion.value.myAnswered) {
+                UtActiveSheet.QuestionReveal
+            } else {
+                UtActiveSheet.QuestionAnswer
+            }
+    }
+
+    fun handleTodayQuestionAction(action: TodayQuestionAction) {
+        when (action) {
+            TodayQuestionAction.Answer -> {
+                _activeUtSheet.value = UtActiveSheet.QuestionAnswer
+            }
+
+            TodayQuestionAction.View -> {
+                _activeUtSheet.value = UtActiveSheet.QuestionReveal
+            }
+
+            TodayQuestionAction.Nudge -> {
+                _toast.value =
+                    HomeToast(
+                        message = "${partnerName}를 콕 찔렀어요!",
+                        style = CoupleToastStyle.Success,
+                    )
+            }
+        }
+    }
+
+    fun submitTodayQuestionAnswer(
+        answerText: String,
+        hasPhoto: Boolean = true,
+    ) {
+        val trimmed = answerText.trim()
+        if (trimmed.isEmpty()) return
+        val updated = _currentTodayQuestion.value.copy(myAnswered = true, partnerAnswered = true)
+        _currentTodayQuestion.value = updated
+        _questionCard.value = TodayQuestionCardState.Loaded(updated)
+        _myTodayAnswer.value = trimmed
+        _myTodayAnswerHasPhoto.value = hasPhoto
+
+        val questionRecord =
+            UtDiaryRecord(
+                id = "diary-today-question-${updated.number}",
+                authorName = "$myName & $partnerName",
+                isMine = true,
+                category = UtRecordCategory.Question,
+                title = "Q. ${updated.content}",
+                body = trimmed,
+                partnerAnswerPreview = UtSampleData.PARTNER_TODAY_ANSWER,
+                emotionTags = listOf("오늘의질문", "설렘"),
+                timestampLabel = "방금",
+                timeText = "방금",
+                dayOfMonth = UtSampleData.DEFAULT_DIARY_DAY,
+                questionNumber = updated.number,
+            )
+        val filtered = _diaryRecords.value.filterNot { it.id == questionRecord.id }
+        _diaryRecords.value = listOf(questionRecord) + filtered
+        _activeUtSheet.value = UtActiveSheet.QuestionReveal
+    }
+
+    fun toggleQuestionReaction(chip: String) {
+        val current = _selectedQuestionReactions.value
+        _selectedQuestionReactions.value =
+            if (current.contains(chip)) {
+                current - chip
+            } else {
+                current + chip
+            }
+    }
+
+    fun addQuestionComment(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val comment =
+            UtQuestionComment(
+                id = "comment-${UUID.randomUUID()}",
+                authorName = myName,
+                text = trimmed,
+                timestampLabel = "방금",
+            )
+        _questionComments.value = _questionComments.value + comment
+    }
+
+    fun resetTodayQuestionForUt() {
+        val reset = _currentTodayQuestion.value.copy(myAnswered = false, partnerAnswered = true)
+        _currentTodayQuestion.value = reset
+        _questionCard.value = TodayQuestionCardState.Loaded(reset)
+        _myTodayAnswer.value = null
+        _myTodayAnswerHasPhoto.value = true
+        _selectedQuestionReactions.value = emptySet()
+        _questionComments.value = emptyList()
+        _activeUtSheet.value = UtActiveSheet.None
+        _toast.value =
+            HomeToast(
+                message = "오늘의 질문 상태를 초기화했어요",
+                style = CoupleToastStyle.Success,
+            )
+    }
+
+    fun handleRecordActionForUt(action: HomeRecordAction) {
+        when (action) {
+            HomeRecordAction.Photo -> {
+                _activeUtSheet.value = UtActiveSheet.PhotoCompose
+            }
+
+            HomeRecordAction.Doodle,
+            HomeRecordAction.Text,
+            HomeRecordAction.Voice,
+            -> {
+                _toast.value =
+                    HomeToast(
+                        message = "UT에서는 '사진' 남기기를 체험해 보세요!",
+                        style = CoupleToastStyle.Success,
+                    )
+            }
+        }
+    }
+
+    fun submitPhotoRecord(
+        photos: List<UtPhotoAsset>,
+        caption: String,
+        alsoAnswerTodayQuestion: Boolean,
+    ) {
+        if (photos.isEmpty()) return
+        val photoResIds = photos.map { it.drawableRes }
+        val resolvedCaption = caption.ifBlank { "지금 이 순간을 남겼어요" }
+        val newRecord =
+            UtDiaryRecord(
+                id = "my-photo-${UUID.randomUUID()}",
+                authorName = myName,
+                isMine = true,
+                category = UtRecordCategory.Photo,
+                title = photos.first().label,
+                body = resolvedCaption,
+                emotionTags = listOf("설렘"),
+                timestampLabel = "방금 전",
+                photoResIds = photoResIds,
+                locationLabel = "동네 골목",
+                timeText = "방금",
+                dayOfMonth = UtSampleData.DEFAULT_DIARY_DAY,
+            )
+        _diaryRecords.value = listOf(newRecord) + _diaryRecords.value
+
+        if (alsoAnswerTodayQuestion) {
+            val updated = _currentTodayQuestion.value.copy(myAnswered = true, partnerAnswered = true)
+            _currentTodayQuestion.value = updated
+            _questionCard.value = TodayQuestionCardState.Loaded(updated)
+            _myTodayAnswer.value = resolvedCaption
+            _myTodayAnswerHasPhoto.value = true
+        }
+
+        _activeUtSheet.value = UtActiveSheet.None
+        selectTab(BottomNavTab.Record)
+        _toast.value =
+            HomeToast(
+                message =
+                    if (alsoAnswerTodayQuestion) {
+                        "오늘의 질문 답변과 일기장에 함께 남겼어요!"
+                    } else {
+                        "오늘의 콩닥을 일기장에 남겼어요!"
+                    },
+                style = CoupleToastStyle.Success,
+            )
+    }
+
+    fun closeUtSheet() {
+        _activeUtSheet.value = UtActiveSheet.None
     }
 }
 
