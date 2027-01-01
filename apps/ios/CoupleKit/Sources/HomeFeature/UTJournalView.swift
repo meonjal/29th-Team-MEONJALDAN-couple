@@ -8,7 +8,7 @@ struct UTJournalView: View {
   let selectedDay: Int
   let onSelectDay: (Int) -> Void
   let onSelectRecord: (UTJournalRecord) -> Void
-  let onTapQuestion: () -> Void
+  let onTapQuestion: (UTJournalRecord) -> Void
 
   private var visibleRecords: [UTJournalRecord] {
     let matched = records.filter { $0.dayOfMonth == selectedDay }
@@ -159,8 +159,9 @@ struct UTJournalView: View {
         .fixedSize(horizontal: false, vertical: true)
 
       VStack(spacing: Tokens.spacingSm) {
-        questionShortcutRow(author: UTSampleData.myName, dotColor: Tokens.colorBgInverse)
-        questionShortcutRow(author: UTSampleData.partnerName, dotColor: Tokens.colorBorderBrand)
+        questionShortcutRow(record, author: UTSampleData.myName, dotColor: Tokens.colorBgInverse)
+        questionShortcutRow(
+          record, author: UTSampleData.partnerName, dotColor: Tokens.colorBorderBrand)
       }
       .padding(.top, Tokens.spacingXxs)
     }
@@ -172,7 +173,9 @@ struct UTJournalView: View {
     )
   }
 
-  private func questionShortcutRow(author: String, dotColor: Color) -> some View {
+  private func questionShortcutRow(_ record: UTJournalRecord, author: String, dotColor: Color)
+    -> some View
+  {
     HStack {
       HStack(spacing: Tokens.spacingSm) {
         Circle()
@@ -185,7 +188,7 @@ struct UTJournalView: View {
 
       Spacer()
 
-      Button(action: onTapQuestion) {
+      Button(action: { onTapQuestion(record) }) {
         HStack(spacing: Tokens.spacingXs) {
           Text("바로 가기")
             .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
@@ -228,7 +231,9 @@ struct UTJournalView: View {
           Spacer()
         }
 
-        if record.photos.count > 1 {
+        if !record.localPhotos.isEmpty {
+          RecordPhotoStrip(photos: record.localPhotos)
+        } else if record.photos.count > 1 {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.spacingSm) {
               ForEach(Array(record.photos.enumerated()), id: \.offset) { _, photo in

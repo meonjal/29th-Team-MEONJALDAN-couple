@@ -2,6 +2,9 @@ import DesignSystem
 import SwiftUI
 
 public struct HomeView: View {
+  @Environment(\.scenePhase) private var scenePhase
+  @AppStorage("ut.nextComparisonStartsWithB") private var nextStartsWithB = false
+  @State private var comparison: HomeComparison?
   @State private var viewModel: HomeViewModel
   private let onNotificationTap: () -> Void
   private let onMenuTap: () -> Void
@@ -39,7 +42,10 @@ public struct HomeView: View {
     ZStack {
       VStack(spacing: 0) {
         TopNavBar(
+          partnerAssetKey: viewModel.selectedTab == .home && visibleVariant == .variantB
+            ? "character_partner" : nil,
           unreadNotificationCount: unreadNotificationCount,
+          onPartnerTap: { Task { await viewModel.openEmotionCall() } },
           onNotificationTap: onNotificationTap,
           onMenuTap: {
             settingsSheetDragOffset = 0
@@ -49,10 +55,6 @@ public struct HomeView: View {
             onMenuTap()
           }
         )
-
-        if viewModel.selectedTab == .home {
-          homeHeaderBar
-        }
 
         content
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -76,6 +78,13 @@ public struct HomeView: View {
         )
       }
       .background(Tokens.colorBgPage.ignoresSafeArea())
+      .allowsHitTesting(comparison == nil && !viewModel.isOnboardingPresented)
+      .accessibilityHidden(
+        comparison != nil || viewModel.isOnboardingPresented || viewModel.isUTSettingsPresented
+          || viewModel.isRecordMenuExpanded || viewModel.selectedRecordForDetail != nil
+          || viewModel.todayQuestionSheetMode != nil || viewModel.composer != nil
+          || viewModel.isEmotionReplySheetPresented || viewModel.emotionCallState.isPresented
+      )
 
       if viewModel.isRecordMenuExpanded {
         sheetOverlay(
@@ -106,7 +115,7 @@ public struct HomeView: View {
               }
               if selected {
                 withAnimation(.easeInOut(duration: 0.22)) {
-                  viewModel.openPhotoCompose()
+                  viewModel.openComposer(action)
                 }
                 onRecordAction(action)
               }
@@ -171,9 +180,10 @@ public struct HomeView: View {
           partnerAnswer: viewModel.partnerTodayQuestionAnswer,
           selectedReactions: viewModel.selectedQuestionReactions,
           comments: viewModel.todayQuestionComments,
-          onSubmitAnswer: { answer, attachPhoto in
+          attachedPhotos: viewModel.myAnswerRecord?.localPhotos ?? [],
+          onSubmitAnswer: { answer, photo in
             withAnimation(.spring(duration: 0.25)) {
-              viewModel.submitTodayQuestionAnswer(answer, attachPhoto: attachPhoto)
+              viewModel.submitTodayQuestionAnswer(answer, image: photo)
             }
           },
           onToggleReaction: { reaction in
@@ -192,15 +202,19 @@ public struct HomeView: View {
         .zIndex(9)
       }
 
-      if viewModel.isPhotoComposePresented {
+      if let mode = viewModel.composer {
         UTPhotoComposeSheet(
+          mode: mode,
           todayQuestionPrompt: viewModel.currentTodayQuestion.content,
+          canAnswer: !viewModel.hasAnsweredTodayQuestion,
           onSubmit: { photos, caption, asTodayQuestionAnswer in
+            guard viewModel.composer != nil else { return }
             withAnimation(.spring(duration: 0.25)) {
               viewModel.submitPhotoRecords(
-                photos: photos,
+                photos: [],
                 caption: caption,
-                asTodayQuestionAnswer: asTodayQuestionAnswer
+                asTodayQuestionAnswer: asTodayQuestionAnswer,
+                localPhotos: photos
               )
             }
           },
@@ -228,10 +242,17 @@ public struct HomeView: View {
         ) {
           UTSettingsSheet(
             currentVariant: viewModel.homeVariant,
+            recordFilter: viewModel.variantBRecordFilter,
+            onSelectFilter: viewModel.selectVariantBFilter,
             onReplayOnboarding: {
               withAnimation(.easeInOut(duration: 0.25)) {
                 viewModel.replayOnboarding()
               }
+            },
+            onReset: { Task { await viewModel.resetSession() } },
+            onCompare: {
+              viewModel.selectHomeVariant(.variantA)
+              comparison = HomeComparison(first: nextStartsWithB ? .variantB : .variantA)
             },
             onSelectVariant: { variant in
               withAnimation(.easeInOut(duration: 0.2)) {
@@ -249,9 +270,9 @@ public struct HomeView: View {
 
       if viewModel.isOnboardingPresented {
         UTOnboardingView(
-          onComplete: {
+          onComplete: { result in
             withAnimation(.easeInOut(duration: 0.25)) {
-              viewModel.completeOnboarding()
+              viewModel.completeOnboarding(result: result)
             }
           },
           onSkip: {
@@ -277,7 +298,31 @@ public struct HomeView: View {
         .zIndex(15)
       }
     }
+    #if canImport(UIKit)
+      .background {
+        HomeVariantGesture(isEnabled: comparison == nil && viewModel.canSwitchHomeVariant) {
+          withAnimation(.easeInOut(duration: 0.2)) {
+            viewModel.toggleHomeVariant()
+          }
+        }
+      }
+    #endif
     .task { await viewModel.load() }
+    .onChange(of: scenePhase) { _, phase in
+      if phase != .active { comparison?.pause(at: ProcessInfo.processInfo.systemUptime) }
+    }
+    .task(id: comparison != nil && scenePhase == .active) {
+      while comparison != nil && scenePhase == .active && !Task.isCancelled {
+        comparison?.resume(at: ProcessInfo.processInfo.systemUptime)
+        guard let delay = comparison?.remaining else { return }
+        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        guard !Task.isCancelled, scenePhase == .active else { return }
+        if comparison?.advance(at: ProcessInfo.processInfo.systemUptime) == true {
+          comparison = nil
+          nextStartsWithB.toggle()
+        }
+      }
+    }
     .task(id: viewModel.toast?.id) {
       guard let toastId = viewModel.toast?.id else { return }
       try? await Task.sleep(for: .milliseconds(2500))
@@ -286,6 +331,10 @@ public struct HomeView: View {
         viewModel.dismissToast()
       }
     }
+  }
+
+  private var visibleVariant: HomeVariant {
+    comparison?.current ?? viewModel.homeVariant
   }
 
   private var unreadNotificationCount: Int {
@@ -310,11 +359,14 @@ public struct HomeView: View {
             viewModel.openRecordDetail(record)
           }
         },
-        onTapQuestion: {
+        onTapQuestion: { record in
+          detailSheetDragOffset = 0
           withAnimation(.easeInOut(duration: 0.22)) {
-            viewModel.openTodayQuestion(
-              for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
-            )
+            if record.id == viewModel.myAnswerRecord?.id {
+              viewModel.openTodayQuestion(for: .view)
+            } else {
+              viewModel.openRecordDetail(record)
+            }
           }
         }
       )
@@ -323,18 +375,22 @@ public struct HomeView: View {
       case .loading:
         loadingView
       case .loaded(let summary):
-        switch viewModel.homeVariant {
+        switch visibleVariant {
         case .variantA:
           loadedView(summary)
         case .variantB:
           UTHomeVariantBView(
             summary: summary,
-            selectedFilter: viewModel.variantBRecordFilter,
-            records: viewModel.filteredVariantBRecords,
-            myAnswer: viewModel.myTodayQuestionAnswer,
-            onSelectFilter: { filter in
-              viewModel.selectVariantBFilter(filter)
-            },
+            selectedFilter: comparison == nil ? viewModel.variantBRecordFilter : .all,
+            records: comparison == nil
+              ? viewModel.filteredVariantBRecords : UTSampleData.initialRecords,
+            questionContent: comparison == nil
+              ? viewModel.currentTodayQuestion.content : UTSampleData.todayQuestionContent,
+            myAnswer: comparison == nil
+              ? viewModel.myTodayQuestionAnswer
+              : "너랑 데이트 하러 가는 모든 순간이 설레 꺅 >< 가는 길에 네 카톡 하나 오면 혼자 웃고",
+            myPhoto: comparison == nil ? viewModel.myAnswerRecord?.localPhotos.first : nil,
+            isComparing: comparison != nil,
             onSelectRecord: { record in
               detailSheetDragOffset = 0
               withAnimation(.spring(duration: 0.22)) {
@@ -347,9 +403,6 @@ public struct HomeView: View {
                   for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
                 )
               }
-            },
-            onTapPartnerAvatar: {
-              Task { await viewModel.openEmotionCall() }
             }
           )
         }
@@ -357,53 +410,6 @@ public struct HomeView: View {
         failedView
       }
     }
-  }
-
-  @ViewBuilder
-  private var homeHeaderBar: some View {
-    if viewModel.homeVariant == .variantB, case .loaded(let summary) = viewModel.state {
-      HStack(alignment: .center, spacing: Tokens.spacingSm) {
-        Text("함께한 지 D+\(summary.daysTogether)")
-          .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
-          .foregroundStyle(Tokens.colorTextTitle)
-          .lineLimit(1)
-        Spacer(minLength: Tokens.spacingSm)
-        homeVariantToggle
-      }
-      .padding(.horizontal, Tokens.spacingMl)
-      .padding(.bottom, Tokens.spacingXs)
-    } else {
-      homeVariantToggle
-        .padding(.horizontal, Tokens.spacingMl)
-        .padding(.bottom, Tokens.spacingXs)
-    }
-  }
-
-  private var homeVariantToggle: some View {
-    HStack(spacing: Tokens.spacingXxs) {
-      ForEach(HomeVariant.allCases, id: \.self) { variant in
-        let isSelected = viewModel.homeVariant == variant
-        Button {
-          withAnimation(.easeInOut(duration: 0.2)) {
-            viewModel.selectHomeVariant(variant)
-          }
-        } label: {
-          Text(variant.title)
-            .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
-            .foregroundStyle(isSelected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Tokens.spacingXs)
-            .background(
-              RoundedRectangle(cornerRadius: Tokens.radiusFull)
-                .fill(isSelected ? Tokens.colorBgSurface : Color.clear)
-            )
-        }
-        .buttonStyle(.plain)
-      }
-    }
-    .padding(Tokens.spacingXxs)
-    .background(RoundedRectangle(cornerRadius: Tokens.radiusFull).fill(Tokens.colorBgMuted))
-    .frame(maxWidth: 136)
   }
 
   private var loadingView: some View {
@@ -490,6 +496,7 @@ public struct HomeView: View {
                 onHighlightTap(consumed)
               }
             }
+            .accessibilityIdentifier("home.highlight")
             .padding(.horizontal, Tokens.spacingMl)
           case nil:
             SpeechBubble(message: " ", ctaLabel: " ") {}

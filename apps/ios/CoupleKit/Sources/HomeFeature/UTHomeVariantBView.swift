@@ -1,40 +1,21 @@
 import DesignSystem
 import SwiftUI
 
-/// 홈 시안 B — Figma `918:7846` ("책상 위 기록") 1:1 구현.
+/// 홈 시안 B — Figma 01-C.24 (999:8729) 최근 기록.
 /// 상단 2열(음성 기록 알약 + 폴라로이드 사진) · 중앙 대형 오늘의 질문 카드 · 하단 2열(폴라로이드 사진 + 낙서 폴라로이드)로 구성한다.
 struct UTHomeVariantBView: View {
   let summary: HomeSummary
   let selectedFilter: UTRecordCountFilter
   let records: [UTJournalRecord]
+  let questionContent: String
   let myAnswer: String?
-  let onSelectFilter: (UTRecordCountFilter) -> Void
+  let myPhoto: Data?
+  let isComparing: Bool
   let onSelectRecord: (UTJournalRecord) -> Void
   let onTapQuestion: () -> Void
-  let onTapPartnerAvatar: () -> Void
 
   @State private var isPlayingVoice = false
   @State private var voicePlaybackTick = 0
-
-  init(
-    summary: HomeSummary,
-    selectedFilter: UTRecordCountFilter,
-    records: [UTJournalRecord],
-    myAnswer: String? = nil,
-    onSelectFilter: @escaping (UTRecordCountFilter) -> Void,
-    onSelectRecord: @escaping (UTJournalRecord) -> Void,
-    onTapQuestion: @escaping () -> Void = {},
-    onTapPartnerAvatar: @escaping () -> Void
-  ) {
-    self.summary = summary
-    self.selectedFilter = selectedFilter
-    self.records = records
-    self.myAnswer = myAnswer
-    self.onSelectFilter = onSelectFilter
-    self.onSelectRecord = onSelectRecord
-    self.onTapQuestion = onTapQuestion
-    self.onTapPartnerAvatar = onTapPartnerAvatar
-  }
 
   private static let waveformHeights: [CGFloat] = [7, 13, 13, 18, 10, 16, 18, 16, 8, 13, 6]
   private static let defaultPartnerQuestionAnswer = UTSampleData.partnerQuestionAnswer
@@ -58,8 +39,6 @@ struct UTHomeVariantBView: View {
             .padding(.top, Tokens.spacingXs)
         }
 
-        filterChipsRow
-          .padding(.top, Tokens.spacingCompact)
       }
       .padding(.horizontal, Tokens.spacingCompact)
       .padding(.top, Tokens.spacingXs)
@@ -98,7 +77,7 @@ struct UTHomeVariantBView: View {
   // MARK: - 상단 2열 행
 
   private var topRow: some View {
-    // tokens-ignore: 피그마 918:7846 상단 2열 좌우 간격 10pt
+    // tokens-ignore: 피그마 홈 B 상단 2열 좌우 간격 10pt
     HStack(alignment: .center, spacing: 10) {
       if showsVoiceCard {
         voicePillCard
@@ -121,47 +100,52 @@ struct UTHomeVariantBView: View {
   }
 
   private var voicePillCard: some View {
-    HStack(spacing: Tokens.spacingSm) {
-      Button {
-        withAnimation(.easeInOut(duration: 0.16)) {
-          isPlayingVoice.toggle()
+    VStack(alignment: .leading, spacing: Tokens.spacingXs) {
+      HStack(spacing: Tokens.spacingXs) {
+        Button {
+          withAnimation(.easeInOut(duration: 0.16)) {
+            isPlayingVoice.toggle()
+          }
+        } label: {
+          ZStack {
+            Circle()
+              .fill(Tokens.colorBgInverse)
+              .frame(width: 32, height: 32)
+            Image(systemName: isPlayingVoice ? "pause.fill" : "play.fill")
+              .font(.system(size: Tokens.fontSizeCaption, weight: .bold))
+              .foregroundStyle(Tokens.colorIconInverse)
+              .offset(x: isPlayingVoice ? 0 : 1)
+          }
         }
-      } label: {
-        ZStack {
-          Circle()
-            .fill(Tokens.colorBgInverse)
-            .frame(width: 32, height: 32)
-          Image(systemName: isPlayingVoice ? "pause.fill" : "play.fill")
-            .font(.system(size: Tokens.fontSizeCaption, weight: .bold))
-            .foregroundStyle(Tokens.colorIconInverse)
-            .offset(x: isPlayingVoice ? 0 : 1)
-        }
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(isPlayingVoice ? "음성 기록 일시정지" : "음성 기록 재생")
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPlayingVoice ? "음성 기록 일시정지" : "음성 기록 재생")
 
-      // tokens-ignore: 피그마 918:7846 음성 파형 막대 간격 3pt
-      HStack(alignment: .center, spacing: 3) {
-        ForEach(Array(Self.waveformHeights.enumerated()), id: \.offset) { index, height in
-          let isHighlighted = isPlayingVoice && index < voicePlaybackTick
-          Capsule()
-            .fill(
-              isHighlighted
-                ? Tokens.colorTextPrimary
-                : Tokens.colorTextPrimary.opacity(0.28)
-            )
-            .frame(width: 3, height: height)
+        // tokens-ignore: 피그마 홈 B 음성 파형 막대 간격 3pt
+        HStack(alignment: .center, spacing: 3) {
+          ForEach(Array(Self.waveformHeights.enumerated()), id: \.offset) { index, height in
+            let isHighlighted = isPlayingVoice && index < voicePlaybackTick
+            Capsule()
+              .fill(
+                isHighlighted
+                  ? Tokens.colorTextPrimary
+                  : Tokens.colorTextPrimary.opacity(0.28)
+              )
+              .frame(width: 3, height: height)
+          }
         }
-      }
 
-      Text(voiceDurationText)
-        .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
-        .foregroundStyle(Tokens.colorTextPrimary)
-        .monospacedDigit()
-        .lineLimit(1)
+        Text(voiceDurationText)
+          .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
+          .foregroundStyle(Tokens.colorTextPrimary)
+          .monospacedDigit()
+          .lineLimit(1)
+      }
+      Text("짱구 (나)")
+        .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeCaption))
+        .foregroundStyle(Tokens.colorTextTitle)
     }
-    .padding(Tokens.spacingCompact)
-    .frame(minWidth: 158)
+    .padding(Tokens.spacingSm)
+    .frame(maxWidth: .infinity)
     .background(
       RoundedRectangle(cornerRadius: Tokens.radiusXl)
         .fill(Tokens.colorBgSurface)
@@ -197,7 +181,7 @@ struct UTHomeVariantBView: View {
 
   private var questionCard: some View {
     let cardShape = WobblyRoundedRectangle(
-      // tokens-ignore: 피그마 918:7846 질문 카드 모서리 25pt
+      // tokens-ignore: 피그마 홈 B 질문 카드 모서리 25pt
       cornerRadius: 25,
       amplitude: 1.0,
       wavelength: 6.5,
@@ -206,41 +190,49 @@ struct UTHomeVariantBView: View {
 
     return Button(action: onTapQuestion) {
       VStack(alignment: .leading, spacing: Tokens.spacingCompact) {
-        Text("요즘 나를 가장 설레게\n하는 순간은 언제야?")
-          // tokens-ignore: 피그마 918:7846 질문 제목 24pt (줄높이 32pt)
-          .font(CoupleFont.font(.memomentKkukkukk, size: 24))
-          .lineSpacing(6)
-          .foregroundStyle(Tokens.colorTextPrimary)
-          .multilineTextAlignment(.leading)
-          .fixedSize(horizontal: false, vertical: true)
+        Text(
+          questionContent == UTSampleData.todayQuestionContent
+            ? "요즘 나를 가장 설레게\n하는 순간은 언제야?" : questionContent
+        )
+        // tokens-ignore: 피그마 홈 B 질문 제목 24pt (줄높이 32pt)
+        .font(CoupleFont.font(.memomentKkukkukk, size: 24))
+        .lineSpacing(6)
+        .foregroundStyle(Tokens.colorTextPrimary)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
 
         VStack(spacing: Tokens.spacingSm) {
           questionAnswerRow(
             dotColor: Tokens.colorBgInverse,
-            authorLabel: "짱구 (나)",
+            authorLabel: "\(summary.myName) (나)",
             answerText: myDisplayAnswer,
             isPlaceholder: myAnswer == nil,
+            hasThumbnail: isComparing || myPhoto != nil,
             thumbnail: {
-              Image("ut_date")
-                .resizable()
-                .scaledToFill()
+              if isComparing {
+                Image("ut_date").resizable().scaledToFill()
+              } else if let myPhoto {
+                RecordPhoto(data: myPhoto)
+              }
             }
           )
 
           questionAnswerRow(
             dotColor: Tokens.colorBorderBrand,
             authorLabel: summary.partnerName,
-            answerText: Self.defaultPartnerQuestionAnswer,
-            isPlaceholder: false,
+            answerText: myAnswer == nil ? "내 답을 남기면 바로 볼 수 있어요" : Self.defaultPartnerQuestionAnswer,
+            isPlaceholder: myAnswer == nil,
             thumbnail: {
-              Image("ut_sheep")
-                .resizable()
-                .scaledToFill()
+              if myAnswer == nil {
+                Image(systemName: "lock.fill").foregroundStyle(Tokens.colorBorderBrand)
+              } else {
+                Image("ut_sheep").resizable().scaledToFill()
+              }
             }
           )
         }
       }
-      // tokens-ignore: 피그마 918:7846 질문 카드 내부 여백 15pt
+      // tokens-ignore: 피그마 홈 B 질문 카드 내부 여백 15pt
       .padding(15)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
@@ -251,12 +243,14 @@ struct UTHomeVariantBView: View {
       .overlay(cardShape.stroke(Tokens.colorBorderBrand, lineWidth: 2.5))
     }
     .buttonStyle(.plain)
+    .accessibilityIdentifier("home.question")
   }
 
   private var myDisplayAnswer: String {
     if let myAnswer, !myAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       return myAnswer
     }
+    if myPhoto != nil { return "사진으로 답했어요" }
     return "아직 답하지 않았어요 · 눌러서 답하기"
   }
 
@@ -265,9 +259,10 @@ struct UTHomeVariantBView: View {
     authorLabel: String,
     answerText: String,
     isPlaceholder: Bool,
+    hasThumbnail: Bool = true,
     @ViewBuilder thumbnail: () -> Thumbnail
   ) -> some View {
-    // tokens-ignore: 피그마 918:7846 답변 박스 좌우 간격 15pt
+    // tokens-ignore: 피그마 홈 B 답변 박스 좌우 간격 15pt
     HStack(alignment: .center, spacing: 15) {
       VStack(alignment: .leading, spacing: Tokens.spacingXs) {
         HStack(spacing: Tokens.spacingSm) {
@@ -290,19 +285,21 @@ struct UTHomeVariantBView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       }
 
-      Color.clear
-        .frame(width: 60, height: 60)
-        .overlay {
-          thumbnail()
-        }
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusSm))
+      if hasThumbnail {
+        Color.clear
+          .frame(width: 60, height: 60)
+          .overlay {
+            thumbnail()
+          }
+          .clipped()
+          .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusSm))
+      }
     }
-    // tokens-ignore: 피그마 918:7846 답변 박스 여백 15pt
+    // tokens-ignore: 피그마 홈 B 답변 박스 여백 15pt
     .padding(15)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      // tokens-ignore: 피그마 918:7846 답변 박스 모서리 15pt
+      // tokens-ignore: 피그마 홈 B 답변 박스 모서리 15pt
       RoundedRectangle(cornerRadius: 15)
         .fill(Tokens.colorBgSubtle)
     )
@@ -329,7 +326,7 @@ struct UTHomeVariantBView: View {
         Button {
           onSelectRecord(doodleRecord)
         } label: {
-          DeskPolaroidCard(caption: "나중에 이런 집에서 살자") {
+          DeskPolaroidCard(caption: "나중에 이런 집에서 살자", author: "짱구 (나)") {
             HouseDoodleIllustration()
           }
         }
@@ -362,42 +359,6 @@ struct UTHomeVariantBView: View {
       RoundedRectangle(cornerRadius: Tokens.radiusLg)
         .fill(Tokens.colorBgSurface.opacity(0.85))
     )
-  }
-
-  // MARK: - UT용 기록 개수 필터 (하단 컴팩트)
-
-  private var filterChipsRow: some View {
-    HStack(spacing: Tokens.spacingXs) {
-      Text("UT 기록 수")
-        .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeXs))
-        .foregroundStyle(Tokens.colorTextSecondary)
-
-      ForEach(UTRecordCountFilter.allCases) { filter in
-        let isSelected = filter == selectedFilter
-        Button {
-          withAnimation(.easeInOut(duration: 0.18)) {
-            onSelectFilter(filter)
-          }
-        } label: {
-          Text(filter.title)
-            .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeXs))
-            .foregroundStyle(isSelected ? Tokens.colorTextInverse : Tokens.colorTextSecondary)
-            .padding(.horizontal, Tokens.spacingSm)
-            .padding(.vertical, Tokens.spacingXs)
-            .background(
-              Capsule().fill(isSelected ? Tokens.colorBgInverse : Tokens.colorBgSurface)
-            )
-            .overlay(
-              Capsule().stroke(
-                isSelected ? Tokens.colorBgInverse : Tokens.colorBgMuted,
-                lineWidth: 1
-              )
-            )
-        }
-        .buttonStyle(.plain)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .center)
   }
 
   // MARK: - 카드별 상세 기록 매핑
@@ -448,17 +409,16 @@ struct UTHomeVariantBView: View {
   }
 
   private var doodleRecord: UTJournalRecord {
-    records.first(where: { $0.kind == .text })
-      ?? UTJournalRecord(
-        id: "desk-doodle-house",
-        authorName: summary.myName,
-        isMine: true,
-        kind: .text,
-        bodyText: "나중에 이런 집에서 살자! 파란 지붕에 노란 문 달고 굴뚝 연기 나는 집",
-        emotionTags: ["설렘"],
-        timelineTime: "22:15",
-        timeLabel: "어제 밤 10:15"
-      )
+    UTJournalRecord(
+      id: "desk-doodle-house",
+      authorName: summary.myName,
+      isMine: true,
+      kind: .text,
+      bodyText: "나중에 이런 집에서 살자! 파란 지붕에 노란 문 달고 굴뚝 연기 나는 집",
+      emotionTags: ["설렘"],
+      timelineTime: "22:15",
+      timeLabel: "어제 밤 10:15"
+    )
   }
 }
 
@@ -466,17 +426,18 @@ struct UTHomeVariantBView: View {
 
 private struct DeskPolaroidCard<Artwork: View>: View {
   let caption: String
+  var author: String = "수지"
   @ViewBuilder let artwork: () -> Artwork
 
   var body: some View {
     VStack(alignment: .leading, spacing: Tokens.spacingXs) {
       Color.clear
-        .aspectRatio(4.0 / 3.0, contentMode: .fit)
+        .aspectRatio(1.9, contentMode: .fit)
         .overlay {
           artwork()
         }
         .clipped()
-        // tokens-ignore: 피그마 918:7846 폴라로이드 사진 영역 모서리 4pt
+        // tokens-ignore: 피그마 홈 B 폴라로이드 사진 영역 모서리 4pt
         .clipShape(RoundedRectangle(cornerRadius: 4))
 
       Text(caption)
@@ -485,6 +446,9 @@ private struct DeskPolaroidCard<Artwork: View>: View {
         .lineLimit(1)
         .truncationMode(.tail)
         .frame(maxWidth: .infinity, alignment: .leading)
+      Text(author)
+        .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeCaption))
+        .foregroundStyle(Tokens.colorTextSecondary)
     }
     .padding(Tokens.spacingSm)
     .background(
@@ -495,7 +459,7 @@ private struct DeskPolaroidCard<Artwork: View>: View {
   }
 }
 
-// MARK: - 집 낙서 일러스트 (피그마 918:7846 원본 유지)
+// MARK: - 집 낙서 일러스트 (피그마 홈 B 원본 유지)
 
 /// 하단 우측: 손그림 낙서 집 (파란 지붕/집 외곽선 #48A5F0 + 노란 문 #FFC53D + 빨간 굴뚝 연기 #FF6B6B).
 private struct HouseDoodleIllustration: View {
@@ -507,9 +471,9 @@ private struct HouseDoodleIllustration: View {
       context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Tokens.colorBgSubtle))
 
       let houseBlue = Tokens.colorBorderBrand
-      // tokens-ignore: 피그마 918:7846 낙서 노란 문 색상 (#FFC53D)
+      // tokens-ignore: 피그마 홈 B 낙서 노란 문 색상 (#FFC53D)
       let doorYellow = Color(red: 1.0, green: 0.773, blue: 0.239)
-      // tokens-ignore: 피그마 918:7846 낙서 빨간 굴뚝 연기 색상 (#FF6B6B)
+      // tokens-ignore: 피그마 홈 B 낙서 빨간 굴뚝 연기 색상 (#FF6B6B)
       let smokeRed = Color(red: 1.0, green: 0.420, blue: 0.420)
 
       let strokeStyle = StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round)
@@ -566,7 +530,7 @@ private struct HouseDoodleIllustration: View {
 
       // 노란색 문 (#FFC53D)
       let doorRect = CGRect(x: w * 0.43, y: h * 0.62, width: w * 0.15, height: h * 0.24)
-      // tokens-ignore: 피그마 918:7846 낙서 문 모서리
+      // tokens-ignore: 피그마 홈 B 낙서 문 모서리
       let doorPath = Path(roundedRect: doorRect, cornerRadius: 3)
       context.fill(doorPath, with: .color(doorYellow.opacity(0.28)))
       context.stroke(doorPath, with: .color(doorYellow), style: strokeStyle)
