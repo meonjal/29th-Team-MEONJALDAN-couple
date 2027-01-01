@@ -140,6 +140,40 @@ jobs:
       - run: xcodebuild -version
       - run: pnpm nx run-many -t lint test build -p ios
 
+      - name: iOS UT 화면 흐름 검증
+        if: github.event_name == 'pull_request'
+        working-directory: apps/ios
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          phones = [d for runtime, devices in json.load(sys.stdin)["devices"].items()
+                    if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")]
+          print(next((d for d in phones if d["name"] == "iPhone 17"), phones[0])["udid"])
+          ')
+          xcodebuild -project Couple.xcodeproj -scheme CoupleUT -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath DerivedData \
+            -resultBundlePath "$RUNNER_TEMP/CoupleUT.xcresult" \
+            -parallel-testing-enabled NO -quiet test
+
+      - name: UT 화면 캡처 추출
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          if test -d "$RUNNER_TEMP/CoupleUT.xcresult"; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/CoupleUT.xcresult" \
+              --output-path "$RUNNER_TEMP/ut-screens"
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: ios-ut-screens-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ut-screens/*.png
+            ${{ runner.temp }}/ut-screens/*.jpg
+            ${{ runner.temp }}/ut-screens/manifest.json
+          retention-days: 7
+          if-no-files-found: warn
+
   backend:
     needs: main
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
