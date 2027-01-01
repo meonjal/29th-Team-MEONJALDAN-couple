@@ -1,4 +1,5 @@
 import DesignSystem
+import Foundation
 import Observation
 
 public enum HomeHighlightType: String, Equatable, Sendable {
@@ -104,15 +105,15 @@ public struct PreviewHomeFetcher: HomeFetching {
 
   public func fetchHome() async throws -> HomeSummary {
     HomeSummary(
-      myName: "지민",
-      partnerName: "서준",
+      myName: "짱구",
+      partnerName: "수지",
       daysTogether: 128,
       unreadNotificationCount: 2,
       myCharacterAssetKey: "character_me",
       partnerCharacterAssetKey: "character_partner",
       latestHighlight: HomeHighlight(
         type: .diary,
-        message: "서준님이 오늘의 일기를 남겼어요",
+        message: "수지가 오늘의 일기를 남겼어요",
         ctaLabel: "읽기",
         targetId: "diary-2026-12-20"
       )
@@ -140,6 +141,20 @@ public final class HomeViewModel {
   public private(set) var isSendingEmotion: Bool = false
   public private(set) var repliedEmotionBubbleText: String?
   public private(set) var toast: HomeToast?
+  public private(set) var isOnboardingPresented: Bool
+  public private(set) var onboardingSessionId: Int = 0
+  public private(set) var homeVariant: HomeVariant = .variantA
+  public private(set) var variantBRecordFilter: UTRecordCountFilter = .all
+  public private(set) var journalRecords: [UTJournalRecord] = UTSampleData.initialRecords
+  public private(set) var selectedDiaryDay: Int = 4
+  public private(set) var selectedRecordForDetail: UTJournalRecord?
+  public private(set) var todayQuestionSheetMode: UTQuestionSheetMode?
+  public private(set) var myTodayQuestionAnswer: String?
+  public private(set) var myTodayQuestionHasPhoto: Bool = true
+  public private(set) var selectedQuestionReactions: Set<UTQuestionReaction> = []
+  public private(set) var todayQuestionComments: [String] = []
+  public private(set) var isPhotoComposePresented: Bool = false
+  public private(set) var isUTSettingsPresented: Bool = false
   private let fetcher: HomeFetching
   private let questionFetcher: TodayQuestionFetching
   private let emotionFetcher: EmotionFetching
@@ -154,12 +169,51 @@ public final class HomeViewModel {
     fetcher: HomeFetching = PreviewHomeFetcher(),
     questionFetcher: TodayQuestionFetching = PreviewTodayQuestionFetcher(),
     emotionFetcher: EmotionFetching = PreviewEmotionFetcher(),
-    analytics: AnalyticsTracking = NoopAnalyticsTracker()
+    analytics: AnalyticsTracking = NoopAnalyticsTracker(),
+    showOnboardingOnStart: Bool = true
   ) {
     self.fetcher = fetcher
     self.questionFetcher = questionFetcher
     self.emotionFetcher = emotionFetcher
     self.analytics = analytics
+    self.isOnboardingPresented = showOnboardingOnStart
+  }
+
+  public var hasAnsweredTodayQuestion: Bool {
+    myTodayQuestionAnswer != nil
+  }
+
+  public var partnerTodayQuestionAnswer: String {
+    UTSampleData.partnerQuestionAnswer
+  }
+
+  public var currentTodayQuestion: TodayQuestion {
+    if myTodayQuestionAnswer != nil {
+      return TodayQuestion(
+        number: UTSampleData.todayQuestionNumber,
+        content: UTSampleData.todayQuestionContent,
+        myAnswered: true,
+        partnerAnswered: true
+      )
+    }
+    if case .loaded(let question) = questionCard {
+      return question
+    }
+    return TodayQuestion(
+      number: UTSampleData.todayQuestionNumber,
+      content: UTSampleData.todayQuestionContent,
+      myAnswered: false,
+      partnerAnswered: true
+    )
+  }
+
+  public var filteredVariantBRecords: [UTJournalRecord] {
+    variantBRecordFilter.apply(to: journalRecords)
+  }
+
+  private var myName: String {
+    if case .loaded(let summary) = state { return summary.myName }
+    return UTSampleData.myName
   }
 
   public var unreadReceivedEmotion: EmotionItem? {
@@ -249,6 +303,17 @@ public final class HomeViewModel {
   public func loadTodayQuestion() async {
     questionGeneration &+= 1
     let generation = questionGeneration
+    if myTodayQuestionAnswer != nil {
+      questionCard = .loaded(
+        TodayQuestion(
+          number: UTSampleData.todayQuestionNumber,
+          content: UTSampleData.todayQuestionContent,
+          myAnswered: true,
+          partnerAnswered: true
+        )
+      )
+      return
+    }
     questionCard = .loading
     let next: TodayQuestionCardState
     do {
@@ -463,5 +528,189 @@ public final class HomeViewModel {
 
   public func dismissToast() {
     toast = nil
+  }
+
+  // MARK: - UT 로컬 플로우 액션
+
+  public func completeOnboarding() {
+    isOnboardingPresented = false
+  }
+
+  public func skipOnboarding() {
+    isOnboardingPresented = false
+  }
+
+  public func replayOnboarding() {
+    isUTSettingsPresented = false
+    onboardingSessionId &+= 1
+    isOnboardingPresented = true
+  }
+
+  public func selectHomeVariant(_ variant: HomeVariant) {
+    homeVariant = variant
+    isUTSettingsPresented = false
+    selectedTab = .home
+  }
+
+  public func selectVariantBFilter(_ filter: UTRecordCountFilter) {
+    variantBRecordFilter = filter
+  }
+
+  public func selectDiaryDay(_ day: Int) {
+    selectedDiaryDay = day
+  }
+
+  public func openUTSettings() {
+    isUTSettingsPresented = true
+  }
+
+  public func closeUTSettings() {
+    isUTSettingsPresented = false
+  }
+
+  public func openHighlightDetail(targetId: String) {
+    if let matched = journalRecords.first(where: { $0.id == targetId }) {
+      selectedRecordForDetail = matched
+    } else {
+      selectedRecordForDetail = journalRecords.first
+    }
+  }
+
+  public func openRecordDetail(_ record: UTJournalRecord) {
+    selectedRecordForDetail = record
+  }
+
+  public func closeRecordDetail() {
+    selectedRecordForDetail = nil
+  }
+
+  public func openTodayQuestionFromDetail() {
+    selectedRecordForDetail = nil
+    todayQuestionSheetMode = hasAnsweredTodayQuestion ? .reveal : .compose
+  }
+
+  public func openTodayQuestion(for action: TodayQuestionAction) {
+    switch action {
+    case .answer:
+      todayQuestionSheetMode = .compose
+    case .view:
+      todayQuestionSheetMode = .reveal
+    case .nudge:
+      toast = HomeToast(message: "\(partnerName)를 콕 찔렀어요!", style: .success)
+    }
+  }
+
+  public func submitTodayQuestionAnswer(_ answer: String, attachPhoto: Bool = true) {
+    let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    myTodayQuestionAnswer = trimmed
+    myTodayQuestionHasPhoto = attachPhoto
+    let updatedQuestion = TodayQuestion(
+      number: UTSampleData.todayQuestionNumber,
+      content: UTSampleData.todayQuestionContent,
+      myAnswered: true,
+      partnerAnswered: true
+    )
+    questionCard = .loaded(updatedQuestion)
+    todayQuestionSheetMode = .reveal
+
+    let questionRecord = UTJournalRecord(
+      id: "ut-record-question-23",
+      authorName: "\(myName) & \(partnerName)",
+      isMine: false,
+      kind: .question,
+      bodyText: "\(myName): \(trimmed)\n\(partnerName): \(partnerTodayQuestionAnswer)",
+      samplePhoto: attachPhoto ? .date : nil,
+      questionNumber: UTSampleData.todayQuestionNumber,
+      questionPrompt: UTSampleData.todayQuestionContent,
+      emotionTags: ["설렘"],
+      timelineTime: "방금",
+      timeLabel: "방금 전",
+      dayOfMonth: selectedDiaryDay
+    )
+
+    if let index = journalRecords.firstIndex(where: { $0.id == "ut-record-question-23" }) {
+      journalRecords[index] = questionRecord
+    } else {
+      journalRecords.insert(questionRecord, at: 0)
+    }
+  }
+
+  public func toggleQuestionReaction(_ reaction: UTQuestionReaction) {
+    if selectedQuestionReactions.contains(reaction) {
+      selectedQuestionReactions.remove(reaction)
+    } else {
+      selectedQuestionReactions.insert(reaction)
+    }
+  }
+
+  public func addQuestionComment(_ comment: String) {
+    let trimmed = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    todayQuestionComments.append(trimmed)
+  }
+
+  public func closeTodayQuestionSheet() {
+    todayQuestionSheetMode = nil
+  }
+
+  public func openPhotoCompose() {
+    isPhotoComposePresented = true
+  }
+
+  public func closePhotoCompose() {
+    isPhotoComposePresented = false
+  }
+
+  public func submitPhotoRecord(photo: UTSamplePhoto, caption: String) {
+    submitPhotoRecords(photos: [photo], caption: caption, asTodayQuestionAnswer: false)
+  }
+
+  public func submitPhotoRecords(
+    photos: [UTSamplePhoto],
+    caption: String,
+    asTodayQuestionAnswer: Bool
+  ) {
+    guard let primaryPhoto = photos.first else { return }
+    let trimmed = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+    let body = trimmed.isEmpty ? primaryPhoto.defaultCaption : trimmed
+
+    let newRecord = UTJournalRecord(
+      id: UUID().uuidString,
+      authorName: myName,
+      isMine: true,
+      kind: .photo,
+      bodyText: body,
+      samplePhoto: primaryPhoto,
+      photos: photos,
+      questionNumber: asTodayQuestionAnswer ? UTSampleData.todayQuestionNumber : nil,
+      questionPrompt: asTodayQuestionAnswer ? UTSampleData.todayQuestionContent : nil,
+      emotionTags: ["설렘"],
+      locationLabel: "동네 골목",
+      timelineTime: "방금",
+      timeLabel: "방금 전",
+      dayOfMonth: selectedDiaryDay
+    )
+    journalRecords.insert(newRecord, at: 0)
+
+    if asTodayQuestionAnswer {
+      myTodayQuestionAnswer = body
+      myTodayQuestionHasPhoto = true
+      questionCard = .loaded(
+        TodayQuestion(
+          number: UTSampleData.todayQuestionNumber,
+          content: UTSampleData.todayQuestionContent,
+          myAnswered: true,
+          partnerAnswered: true
+        )
+      )
+    }
+
+    isPhotoComposePresented = false
+    selectedTab = .record
+    toast = HomeToast(
+      message: asTodayQuestionAnswer ? "오늘의 질문 답변과 사진을 남겼어요!" : "오늘의 콩닥을 남겼어요!",
+      style: .success
+    )
   }
 }

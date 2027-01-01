@@ -12,6 +12,8 @@ public struct HomeView: View {
   private let onQuestionAction: (TodayQuestionAction) -> Void
   @State private var sheetDragOffset: CGFloat = 0
   @State private var replySheetDragOffset: CGFloat = 0
+  @State private var detailSheetDragOffset: CGFloat = 0
+  @State private var settingsSheetDragOffset: CGFloat = 0
 
   public init(
     viewModel: HomeViewModel = HomeViewModel(),
@@ -39,8 +41,18 @@ public struct HomeView: View {
         TopNavBar(
           unreadNotificationCount: unreadNotificationCount,
           onNotificationTap: onNotificationTap,
-          onMenuTap: onMenuTap
+          onMenuTap: {
+            settingsSheetDragOffset = 0
+            withAnimation(.spring(duration: 0.22)) {
+              viewModel.openUTSettings()
+            }
+            onMenuTap()
+          }
         )
+
+        if viewModel.selectedTab == .home {
+          homeHeaderBar
+        }
 
         content
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -81,6 +93,9 @@ public struct HomeView: View {
                 viewModel.selectQuestionAction()
               }
               if let action {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                  viewModel.openTodayQuestion(for: action)
+                }
                 onQuestionAction(action)
               }
             },
@@ -90,6 +105,9 @@ public struct HomeView: View {
                 viewModel.selectRecordAction(action)
               }
               if selected {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                  viewModel.openPhotoCompose()
+                }
                 onRecordAction(action)
               }
             }
@@ -115,6 +133,138 @@ public struct HomeView: View {
           .zIndex(5)
       }
 
+      if let record = viewModel.selectedRecordForDetail {
+        sheetOverlay(
+          dismissLabel: "기록 상세 시트 닫기",
+          dragOffset: $detailSheetDragOffset,
+          dimZIndex: 6,
+          sheetZIndex: 7,
+          onDismiss: { _ in
+            withAnimation(.spring(duration: 0.2)) {
+              viewModel.closeRecordDetail()
+            }
+          }
+        ) {
+          UTRecordDetailSheet(
+            record: record,
+            hasAnsweredTodayQuestion: viewModel.hasAnsweredTodayQuestion,
+            onOpenTodayQuestion: {
+              withAnimation(.easeInOut(duration: 0.22)) {
+                viewModel.openTodayQuestionFromDetail()
+              }
+            },
+            onClose: {
+              withAnimation(.spring(duration: 0.2)) {
+                viewModel.closeRecordDetail()
+              }
+            }
+          )
+        }
+      }
+
+      if let questionMode = viewModel.todayQuestionSheetMode {
+        UTTodayQuestionSheet(
+          question: viewModel.currentTodayQuestion,
+          partnerName: viewModel.partnerName,
+          mode: questionMode,
+          myAnswer: viewModel.myTodayQuestionAnswer,
+          partnerAnswer: viewModel.partnerTodayQuestionAnswer,
+          selectedReactions: viewModel.selectedQuestionReactions,
+          comments: viewModel.todayQuestionComments,
+          onSubmitAnswer: { answer, attachPhoto in
+            withAnimation(.spring(duration: 0.25)) {
+              viewModel.submitTodayQuestionAnswer(answer, attachPhoto: attachPhoto)
+            }
+          },
+          onToggleReaction: { reaction in
+            viewModel.toggleQuestionReaction(reaction)
+          },
+          onSendComment: { comment in
+            viewModel.addQuestionComment(comment)
+          },
+          onClose: {
+            withAnimation(.easeInOut(duration: 0.2)) {
+              viewModel.closeTodayQuestionSheet()
+            }
+          }
+        )
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+        .zIndex(9)
+      }
+
+      if viewModel.isPhotoComposePresented {
+        UTPhotoComposeSheet(
+          todayQuestionPrompt: viewModel.currentTodayQuestion.content,
+          onSubmit: { photos, caption, asTodayQuestionAnswer in
+            withAnimation(.spring(duration: 0.25)) {
+              viewModel.submitPhotoRecords(
+                photos: photos,
+                caption: caption,
+                asTodayQuestionAnswer: asTodayQuestionAnswer
+              )
+            }
+          },
+          onClose: {
+            withAnimation(.easeInOut(duration: 0.2)) {
+              viewModel.closePhotoCompose()
+            }
+          }
+        )
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+        .zIndex(11)
+      }
+
+      if viewModel.isUTSettingsPresented {
+        sheetOverlay(
+          dismissLabel: "UT 설정 시트 닫기",
+          dragOffset: $settingsSheetDragOffset,
+          dimZIndex: 12,
+          sheetZIndex: 13,
+          onDismiss: { _ in
+            withAnimation(.spring(duration: 0.2)) {
+              viewModel.closeUTSettings()
+            }
+          }
+        ) {
+          UTSettingsSheet(
+            currentVariant: viewModel.homeVariant,
+            onReplayOnboarding: {
+              withAnimation(.easeInOut(duration: 0.25)) {
+                viewModel.replayOnboarding()
+              }
+            },
+            onSelectVariant: { variant in
+              withAnimation(.easeInOut(duration: 0.2)) {
+                viewModel.selectHomeVariant(variant)
+              }
+            },
+            onClose: {
+              withAnimation(.spring(duration: 0.2)) {
+                viewModel.closeUTSettings()
+              }
+            }
+          )
+        }
+      }
+
+      if viewModel.isOnboardingPresented {
+        UTOnboardingView(
+          onComplete: {
+            withAnimation(.easeInOut(duration: 0.25)) {
+              viewModel.completeOnboarding()
+            }
+          },
+          onSkip: {
+            withAnimation(.easeInOut(duration: 0.25)) {
+              viewModel.skipOnboarding()
+            }
+          }
+        )
+        .id(viewModel.onboardingSessionId)
+        .transition(.opacity)
+        .zIndex(14)
+      }
+
       if let toast = viewModel.toast {
         VStack {
           Spacer()
@@ -124,7 +274,7 @@ public struct HomeView: View {
         }
         .allowsHitTesting(false)
         .transition(.move(edge: .bottom).combined(with: .opacity))
-        .zIndex(6)
+        .zIndex(15)
       }
     }
     .task { await viewModel.load() }
@@ -147,14 +297,113 @@ public struct HomeView: View {
 
   @ViewBuilder
   private var content: some View {
-    switch viewModel.state {
-    case .loading:
-      loadingView
-    case .loaded(let summary):
-      loadedView(summary)
-    case .failed:
-      failedView
+    if viewModel.selectedTab == .record {
+      UTJournalView(
+        records: viewModel.journalRecords,
+        selectedDay: viewModel.selectedDiaryDay,
+        onSelectDay: { day in
+          viewModel.selectDiaryDay(day)
+        },
+        onSelectRecord: { record in
+          detailSheetDragOffset = 0
+          withAnimation(.spring(duration: 0.22)) {
+            viewModel.openRecordDetail(record)
+          }
+        },
+        onTapQuestion: {
+          withAnimation(.easeInOut(duration: 0.22)) {
+            viewModel.openTodayQuestion(
+              for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
+            )
+          }
+        }
+      )
+    } else {
+      switch viewModel.state {
+      case .loading:
+        loadingView
+      case .loaded(let summary):
+        switch viewModel.homeVariant {
+        case .variantA:
+          loadedView(summary)
+        case .variantB:
+          UTHomeVariantBView(
+            summary: summary,
+            selectedFilter: viewModel.variantBRecordFilter,
+            records: viewModel.filteredVariantBRecords,
+            myAnswer: viewModel.myTodayQuestionAnswer,
+            onSelectFilter: { filter in
+              viewModel.selectVariantBFilter(filter)
+            },
+            onSelectRecord: { record in
+              detailSheetDragOffset = 0
+              withAnimation(.spring(duration: 0.22)) {
+                viewModel.openRecordDetail(record)
+              }
+            },
+            onTapQuestion: {
+              withAnimation(.easeInOut(duration: 0.22)) {
+                viewModel.openTodayQuestion(
+                  for: viewModel.hasAnsweredTodayQuestion ? .view : .answer
+                )
+              }
+            },
+            onTapPartnerAvatar: {
+              Task { await viewModel.openEmotionCall() }
+            }
+          )
+        }
+      case .failed:
+        failedView
+      }
     }
+  }
+
+  @ViewBuilder
+  private var homeHeaderBar: some View {
+    if viewModel.homeVariant == .variantB, case .loaded(let summary) = viewModel.state {
+      HStack(alignment: .center, spacing: Tokens.spacingSm) {
+        Text("함께한 지 D+\(summary.daysTogether)")
+          .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
+          .foregroundStyle(Tokens.colorTextTitle)
+          .lineLimit(1)
+        Spacer(minLength: Tokens.spacingSm)
+        homeVariantToggle
+      }
+      .padding(.horizontal, Tokens.spacingMl)
+      .padding(.bottom, Tokens.spacingXs)
+    } else {
+      homeVariantToggle
+        .padding(.horizontal, Tokens.spacingMl)
+        .padding(.bottom, Tokens.spacingXs)
+    }
+  }
+
+  private var homeVariantToggle: some View {
+    HStack(spacing: Tokens.spacingXxs) {
+      ForEach(HomeVariant.allCases, id: \.self) { variant in
+        let isSelected = viewModel.homeVariant == variant
+        Button {
+          withAnimation(.easeInOut(duration: 0.2)) {
+            viewModel.selectHomeVariant(variant)
+          }
+        } label: {
+          Text(variant.title)
+            .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeCaption))
+            .foregroundStyle(isSelected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Tokens.spacingXs)
+            .background(
+              RoundedRectangle(cornerRadius: Tokens.radiusFull)
+                .fill(isSelected ? Tokens.colorBgSurface : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(Tokens.spacingXxs)
+    .background(RoundedRectangle(cornerRadius: Tokens.radiusFull).fill(Tokens.colorBgMuted))
+    .frame(maxWidth: 136)
   }
 
   private var loadingView: some View {
@@ -234,6 +483,10 @@ public struct HomeView: View {
               ctaLabel: highlight.ctaLabel
             ) {
               if let consumed = viewModel.consumeHighlight() {
+                detailSheetDragOffset = 0
+                withAnimation(.spring(duration: 0.22)) {
+                  viewModel.openHighlightDetail(targetId: consumed.targetId)
+                }
                 onHighlightTap(consumed)
               }
             }
