@@ -194,7 +194,7 @@ class HomeEmotionTest {
                 HomeBubbleContent.RepliedEmotion("나도 '보고싶어 🥺' 보냈어!"),
                 vm.activeBubble(),
             )
-            assertEquals("서준에게 '보고싶어'를 보냈어요", vm.toast.value?.message)
+            assertEquals("수지에게 '보고싶어'를 보냈어요", vm.toast.value?.message)
             assertEquals(CoupleToastStyle.Success, vm.toast.value?.style)
             assertEquals(unread.id, repo.sentCalls.first().second)
             assertEquals(

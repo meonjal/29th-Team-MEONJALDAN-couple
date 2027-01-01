@@ -180,7 +180,7 @@ struct HomeEmotionTests {
     #expect(!vm.isEmotionReplySheetPresented)
     #expect(vm.unreadReceivedEmotion == nil)
     #expect(vm.activeBubble == .repliedEmotion(message: "나도 '보고싶어 🥺' 보냈어!"))
-    #expect(vm.toast?.message == "서준에게 '보고싶어'를 보냈어요")
+    #expect(vm.toast?.message == "수지에게 '보고싶어'를 보냈어요")
     #expect(vm.toast?.style == .success)
     #expect(fetcher.sentCalls.first?.1 == unread.id)
     #expect(
