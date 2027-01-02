@@ -4,6 +4,8 @@ import SwiftUI
 public struct HomeView: View {
   @Environment(\.scenePhase) private var scenePhase
   @AppStorage("ut.nextComparisonStartsWithB") private var nextStartsWithB = false
+  @State private var measurement: UTMeasurement?
+  @State private var attribution = UTTapProbe.Attribution()
   @State private var comparison: HomeComparison?
   @State private var viewModel: HomeViewModel
   private let onNotificationTap: () -> Void
@@ -48,6 +50,7 @@ public struct HomeView: View {
           onPartnerTap: { Task { await viewModel.openEmotionCall() } },
           onNotificationTap: onNotificationTap,
           onMenuTap: {
+            attribution.mark("settings")
             settingsSheetDragOffset = 0
             withAnimation(.spring(duration: 0.22)) {
               viewModel.openUTSettings()
@@ -62,6 +65,10 @@ public struct HomeView: View {
         BottomNavBar(
           selectedTab: viewModel.selectedTab,
           onSelectTab: { tab in
+            if tab == .record {
+              attribution.mark("record")
+              if measurement?.result.order != nil { measurement?.result.recordTabs += 1 }
+            }
             viewModel.selectTab(tab)
             onSelectTab(tab)
           },
@@ -70,6 +77,8 @@ public struct HomeView: View {
               viewModel.tapFab()
             }
             if expanded {
+              attribution.mark("compose")
+              if measurement?.result.order != nil { measurement?.result.recordStarts += 1 }
               sheetDragOffset = 0
               onFabTap()
               Task { await viewModel.loadTodayQuestion() }
@@ -191,6 +200,7 @@ public struct HomeView: View {
           onSubmitAnswer: { answer, photo in
             withAnimation(.spring(duration: 0.25)) {
               viewModel.submitTodayQuestionAnswer(answer, image: photo)
+              if viewModel.hasAnsweredTodayQuestion { measurement?.result.answered = true }
             }
           },
           onToggleReaction: { reaction in
@@ -223,6 +233,10 @@ public struct HomeView: View {
                 asTodayQuestionAnswer: asTodayQuestionAnswer,
                 localPhotos: photos
               )
+              if viewModel.composer == nil {
+                measurement?.result.posted = true
+                if asTodayQuestionAnswer { measurement?.result.answered = true }
+              }
             }
           },
           onClose: {
@@ -256,7 +270,17 @@ public struct HomeView: View {
                 viewModel.replayOnboarding()
               }
             },
-            onReset: { Task { await viewModel.resetSession() } },
+            measurement: measurement,
+            onMeasure: {
+              measurement = UTMeasurement()
+              viewModel.replayOnboarding()
+            },
+            onReset: {
+              Task {
+                await viewModel.resetSession()
+                if viewModel.isOnboardingPresented { measurement = nil }
+              }
+            },
             onCompare: {
               viewModel.selectHomeVariant(.variantA)
               comparison = HomeComparison(first: nextStartsWithB ? .variantB : .variantA)
@@ -280,6 +304,7 @@ public struct HomeView: View {
           onComplete: { result in
             withAnimation(.easeInOut(duration: 0.25)) {
               viewModel.completeOnboarding(result: result)
+              if !viewModel.isOnboardingPresented { measurement?.result.onboarding = true }
             }
           },
           onSkip: {
@@ -307,6 +332,9 @@ public struct HomeView: View {
     }
     #if canImport(UIKit)
       .background {
+        UTTapProbe(
+          enabled: comparison == nil && viewModel.canSwitchHomeVariant,
+          variant: viewModel.homeVariant, measurement: measurement, attribution: attribution)
         HomeVariantGesture(isEnabled: comparison == nil && viewModel.canSwitchHomeVariant) {
           withAnimation(.easeInOut(duration: 0.2)) {
             viewModel.toggleHomeVariant()
@@ -316,6 +344,7 @@ public struct HomeView: View {
     #endif
     .task { await viewModel.load() }
     .onChange(of: scenePhase) { _, phase in
+      measurement?.active(phase == .active && comparison == nil)
       if phase != .active { comparison?.pause(at: ProcessInfo.processInfo.systemUptime) }
     }
     .task(id: comparison != nil && scenePhase == .active) {
@@ -325,6 +354,7 @@ public struct HomeView: View {
         do { try await Task.sleep(for: .seconds(delay)) } catch { return }
         guard !Task.isCancelled, scenePhase == .active else { return }
         if comparison?.advance(at: ProcessInfo.processInfo.systemUptime) == true {
+          if let first = comparison?.first { measurement?.begin(first: first) }
           comparison = nil
           nextStartsWithB.toggle()
         }
@@ -399,6 +429,7 @@ public struct HomeView: View {
             myPhoto: comparison == nil ? viewModel.myAnswerRecord?.localPhotos.first : nil,
             isComparing: comparison != nil,
             onSelectRecord: { record in
+              if !record.isMine { attribution.mark("news") }
               detailSheetDragOffset = 0
               withAnimation(.spring(duration: 0.22)) {
                 viewModel.openRecordDetail(record)
@@ -496,6 +527,7 @@ public struct HomeView: View {
               ctaLabel: highlight.ctaLabel
             ) {
               if let consumed = viewModel.consumeHighlight() {
+                attribution.mark("news")
                 detailSheetDragOffset = 0
                 withAnimation(.spring(duration: 0.22)) {
                   viewModel.openHighlightDetail(targetId: consumed.targetId)

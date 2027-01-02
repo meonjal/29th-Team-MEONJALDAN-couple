@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 실제 피그마 사진 자산(`ut_date`, `ut_hill`, `ut_sheep`)을 일관된 카드로 렌더링한다.
 struct UTSamplePhotoCard: View {
@@ -756,6 +757,10 @@ struct UTSettingsSheet: View {
   let recordFilter: UTRecordCountFilter
   let onSelectFilter: (UTRecordCountFilter) -> Void
   let onReplayOnboarding: () -> Void
+  let measurement: UTMeasurement?
+  let onMeasure: () -> Void
+  @State private var exporting = false
+  @State private var exportError = false
   let onReset: () -> Void
   let onCompare: () -> Void
   @State private var confirmingReset = false
@@ -768,6 +773,14 @@ struct UTSettingsSheet: View {
       ScrollView { settings }
     }
     .background(sheetBackground)
+    .fileExporter(
+      isPresented: $exporting, document: measurement.map { UTExport(result: $0.result) },
+      contentType: .json,
+      defaultFilename: "kongdak-\(measurement?.result.id.uuidString.prefix(8) ?? "UT")"
+    ) { result in
+      if case .failure = result { exportError = true }
+    }
+    .alert("결과를 저장하지 못했어요.", isPresented: $exportError) { Button("확인") {} }
   }
 
   private var settings: some View {
@@ -835,7 +848,20 @@ struct UTSettingsSheet: View {
         .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeSubhead))
         .foregroundStyle(Tokens.colorTextSecondary)
 
+      if let measurement {
+        Text(
+          measurement.result.order == nil
+            ? "두 시안을 모두 보면 홈 터치 측정이 시작돼요." : "측정 중 · 홈 터치 \(measurement.result.taps.count)회")
+        Button("UT 결과 저장 (.json)") { exporting = true }
+      } else {
+        Button("동의 확인 후 UT 측정 시작", action: onMeasure)
+        Text("설문부터 다시 시작해요. 홈 터치 위치와 수행 여부만 측정해요. 종료·초기화 전에 결과를 저장하세요.")
+          .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeSubhead))
+          .foregroundStyle(Tokens.colorTextSecondary)
+      }
+
       Button("A/B 모두 10초씩 보기", action: onCompare)
+        .disabled(measurement?.result.order != nil)
         .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeBody))
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(Tokens.colorBgPage, in: Capsule())
@@ -910,4 +936,16 @@ private var sheetBackground: some View {
     topTrailingRadius: Tokens.radiusXxl
   )
   .fill(Tokens.colorBgSurface)
+}
+
+private struct UTExport: FileDocument {
+  static let readableContentTypes: [UTType] = [.json]
+  let result: UTResult
+  init(result: UTResult) { self.result = result }
+  init(configuration: ReadConfiguration) throws {
+    throw CocoaError(.fileReadUnsupportedScheme)
+  }
+  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+    FileWrapper(regularFileWithContents: try JSONEncoder().encode(result))
+  }
 }
