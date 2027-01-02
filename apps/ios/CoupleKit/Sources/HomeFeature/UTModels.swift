@@ -42,7 +42,7 @@ public enum UTRecordCountFilter: String, CaseIterable, Equatable, Sendable, Iden
 }
 
 /// 실제 피그마 사진 자산 3종 (`ut_date`, `ut_hill`, `ut_sheep`).
-public enum UTSamplePhoto: String, CaseIterable, Equatable, Sendable, Identifiable {
+public enum UTSamplePhoto: String, CaseIterable, Equatable, Sendable, Identifiable, Codable {
   case date
   case hill
   case sheep
@@ -77,7 +77,7 @@ public enum UTSamplePhoto: String, CaseIterable, Equatable, Sendable, Identifiab
   public static let addSequence: [UTSamplePhoto] = [.date, .hill, .sheep, .date]
 }
 
-public enum UTRecordKind: String, Equatable, Sendable {
+public enum UTRecordKind: String, Equatable, Sendable, Codable {
   case photo
   case text
   case voice
@@ -103,7 +103,7 @@ public enum UTRecordKind: String, Equatable, Sendable {
 }
 
 /// 온보딩 성향 설문 4가지 캐릭터 유형.
-public enum UTCharacterType: String, CaseIterable, Equatable, Sendable, Identifiable {
+public enum UTCharacterType: String, CaseIterable, Equatable, Sendable, Identifiable, Codable {
   case rabbit
   case bear
   case cat
@@ -282,7 +282,7 @@ public enum UTQuestionReaction: String, CaseIterable, Equatable, Sendable, Ident
 }
 
 /// 홈 시안 B, 상세 시트, 기록 탭(일기장)에서 공용으로 쓰는 로컬 기록 모델.
-public struct UTJournalRecord: Identifiable, Equatable, Sendable {
+public struct UTJournalRecord: Identifiable, Equatable, Sendable, Codable {
   public let id: String
   public let authorName: String
   public let isMine: Bool
@@ -290,6 +290,7 @@ public struct UTJournalRecord: Identifiable, Equatable, Sendable {
   public let bodyText: String
   public let samplePhoto: UTSamplePhoto?
   public let photos: [UTSamplePhoto]
+  public let localPhotos: [Data]
   public let voiceDuration: String?
   public let questionNumber: Int?
   public let questionPrompt: String?
@@ -307,6 +308,7 @@ public struct UTJournalRecord: Identifiable, Equatable, Sendable {
     bodyText: String,
     samplePhoto: UTSamplePhoto? = nil,
     photos: [UTSamplePhoto]? = nil,
+    localPhotos: [Data] = [],
     voiceDuration: String? = nil,
     questionNumber: Int? = nil,
     questionPrompt: String? = nil,
@@ -322,6 +324,7 @@ public struct UTJournalRecord: Identifiable, Equatable, Sendable {
     self.kind = kind
     self.bodyText = bodyText
     self.samplePhoto = samplePhoto ?? photos?.first
+    self.localPhotos = localPhotos
     self.photos = photos ?? (samplePhoto.map { [$0] } ?? [])
     self.voiceDuration = voiceDuration
     self.questionNumber = questionNumber
@@ -392,6 +395,7 @@ public enum UTSampleData {
     UTDiaryDayItem(weekday: "토", day: 7),
   ]
 
+  // 594:8712~594:9031. 보기 위치와 채점 유형은 문항마다 다르다.
   public static let onboardingQuestions: [UTOnboardingQuestion] = [
     UTOnboardingQuestion(
       id: 1,
@@ -409,10 +413,10 @@ public enum UTSampleData {
       title: "연인이 이성 친구와\n밥을 먹는다고 하면?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 2, text: "누구인지, 언제 끝나는지 궁금하다", characterType: .rabbit),
         UTOnboardingOption(questionId: 2, text: "맛있게 먹고 오라고 한다", characterType: .bear),
-        UTOnboardingOption(questionId: 2, text: "신경 쓰이지만 괜찮은 척한다", characterType: .cat),
         UTOnboardingOption(questionId: 2, text: "질투 난다고 솔직하게 말한다", characterType: .puppy),
+        UTOnboardingOption(questionId: 2, text: "누구인지, 언제 끝나는지 궁금하다", characterType: .rabbit),
+        UTOnboardingOption(questionId: 2, text: "신경 쓰이지만 괜찮은 척한다", characterType: .cat),
       ]
     ),
     UTOnboardingQuestion(
@@ -420,10 +424,10 @@ public enum UTSampleData {
       title: "다툰 직후\n나는 어떻게 할까?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 3, text: "멀어질까 봐 당장 풀고 싶다", characterType: .rabbit),
-        UTOnboardingOption(questionId: 3, text: "서로 진정한 뒤 차분히 이야기한다", characterType: .bear),
         UTOnboardingOption(questionId: 3, text: "일단 자리를 피하고 혼자 있고 싶다", characterType: .cat),
+        UTOnboardingOption(questionId: 3, text: "멀어질까 봐 당장 풀고 싶다", characterType: .rabbit),
         UTOnboardingOption(questionId: 3, text: "서운한 점을 그 자리에서 다 말한다", characterType: .puppy),
+        UTOnboardingOption(questionId: 3, text: "서로 진정한 뒤 차분히 이야기한다", characterType: .bear),
       ]
     ),
     UTOnboardingQuestion(
@@ -431,10 +435,10 @@ public enum UTSampleData {
       title: "연인에게 서운한 일이\n생겼을 때 나는?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 4, text: "알아줄 때까지 은근히 티를 낸다", characterType: .rabbit),
-        UTOnboardingOption(questionId: 4, text: "그럴 수 있지 하고 넘긴다", characterType: .bear),
-        UTOnboardingOption(questionId: 4, text: "말하지 않고 혼자 삭인다", characterType: .cat),
         UTOnboardingOption(questionId: 4, text: "나 이거 서운했다고 바로 말한다", characterType: .puppy),
+        UTOnboardingOption(questionId: 4, text: "말하지 않고 혼자 삭인다", characterType: .cat),
+        UTOnboardingOption(questionId: 4, text: "그럴 수 있지 하고 넘긴다", characterType: .bear),
+        UTOnboardingOption(questionId: 4, text: "알아줄 때까지 은근히 티를 낸다", characterType: .rabbit),
       ]
     ),
     UTOnboardingQuestion(
@@ -442,9 +446,9 @@ public enum UTSampleData {
       title: "연인이 주말에\n혼자 쉬고 싶다고 하면?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 5, text: "내가 뭘 잘못했나 생각한다", characterType: .rabbit),
         UTOnboardingOption(questionId: 5, text: "푹 쉬라고 하고 나도 쉰다", characterType: .bear),
         UTOnboardingOption(questionId: 5, text: "나도 혼자 있을 수 있어 내심 반갑다", characterType: .cat),
+        UTOnboardingOption(questionId: 5, text: "내가 뭘 잘못했나 생각한다", characterType: .rabbit),
         UTOnboardingOption(questionId: 5, text: "쉬는 동안에도 사랑한다고 남긴다", characterType: .puppy),
       ]
     ),
@@ -453,21 +457,21 @@ public enum UTSampleData {
       title: "사랑한다는 말을\n들으면 나는?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 6, text: "얼마나 사랑하는지 한 번 더 묻는다", characterType: .rabbit),
-        UTOnboardingOption(questionId: 6, text: "웃으면서 나도 그렇다고 한다", characterType: .bear),
         UTOnboardingOption(questionId: 6, text: "쑥스러워서 말을 돌린다", characterType: .cat),
         UTOnboardingOption(questionId: 6, text: "두 배로 크게 돌려준다", characterType: .puppy),
+        UTOnboardingOption(questionId: 6, text: "웃으면서 나도 그렇다고 한다", characterType: .bear),
+        UTOnboardingOption(questionId: 6, text: "얼마나 사랑하는지 한 번 더 묻는다", characterType: .rabbit),
       ]
     ),
     UTOnboardingQuestion(
       id: 7,
-      title: "기념일이\n다가오면 나는?",
+      title: "기념일이 다가오면\n나는?",
       weight: 1,
       options: [
-        UTOnboardingOption(questionId: 7, text: "기억하고 있는지 슬쩍 떠본다", characterType: .rabbit),
-        UTOnboardingOption(questionId: 7, text: "같이 맛있는 걸 먹으면 충분하다", characterType: .bear),
-        UTOnboardingOption(questionId: 7, text: "거창한 이벤트는 조금 부담스럽다", characterType: .cat),
         UTOnboardingOption(questionId: 7, text: "편지와 깜짝 선물을 준비한다", characterType: .puppy),
+        UTOnboardingOption(questionId: 7, text: "기억하고 있는지 슬쩍 떠본다", characterType: .rabbit),
+        UTOnboardingOption(questionId: 7, text: "거창한 이벤트는 조금 부담스럽다", characterType: .cat),
+        UTOnboardingOption(questionId: 7, text: "같이 맛있는 걸 먹으면 충분하다", characterType: .bear),
       ]
     ),
     UTOnboardingQuestion(
@@ -476,9 +480,9 @@ public enum UTSampleData {
       weight: 2,
       options: [
         UTOnboardingOption(questionId: 8, text: "자주 확인받아야 마음이 놓여", characterType: .rabbit),
-        UTOnboardingOption(questionId: 8, text: "말하지 않아도 믿으니까 괜찮아", characterType: .bear),
         UTOnboardingOption(questionId: 8, text: "나만의 시간이 꼭 필요해", characterType: .cat),
         UTOnboardingOption(questionId: 8, text: "마음은 표현해야 알 수 있어", characterType: .puppy),
+        UTOnboardingOption(questionId: 8, text: "말하지 않아도 믿으니까 괜찮아", characterType: .bear),
       ]
     ),
   ]
@@ -499,10 +503,10 @@ public enum UTSampleData {
     ),
     UTJournalRecord(
       id: "diary-2026-12-20",
-      authorName: myName,
-      isMine: true,
+      authorName: partnerName,
+      isMine: false,
       kind: .photo,
-      bodyText: "오늘 데이트하다가 네 생각나서 찍었어!",
+      bodyText: "퇴근길에 만나서 찍은 우리 📸",
       samplePhoto: .date,
       photos: [.date],
       emotionTags: ["설렘", "고마움"],
@@ -527,8 +531,8 @@ public enum UTSampleData {
     ),
     UTJournalRecord(
       id: "ut-record-voice-1",
-      authorName: partnerName,
-      isMine: false,
+      authorName: myName,
+      isMine: true,
       kind: .voice,
       bodyText: "퇴근길에 잠깐 목소리 남겼어! 오늘 하루도 정말 수고 많았어",
       voiceDuration: "0:24",

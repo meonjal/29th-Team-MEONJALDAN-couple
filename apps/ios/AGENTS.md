@@ -8,6 +8,7 @@
 apps/ios/
 ├── project.yml          # XcodeGen 명세. Couple.xcodeproj는 여기서 생성하며 커밋하지 않는다
 ├── App/                 # 앱 진입점. 화면 조립과 설정만 둔다
+├── UITests/             # CoupleUT 스킴의 iOS 시뮬레이터 시나리오와 화면 캡처
 ├── CoupleKit/           # 앱 코드 Swift Package
 │   ├── Package.swift
 │   ├── Sources/
@@ -74,6 +75,9 @@ xcodebuild -exportArchive -archivePath build/Couple.xcarchive \
 `ExportOptions.plist`는 IPA만 만든다. 바로 업로드하려면 복사본의 `destination`을 `upload`로 바꿔 쓴다.
 
 ## 테스트
+
+- [UT 진행과 화면 대조](UT.md)에 홈 A/B 전환 방법, 비교 조건, 화면별 Figma 기준과 실기기 확인 항목을 정리한다.
+- `CoupleUT` 스킴은 시뮬레이터에서 수동으로 실행하는 XCUITest용이다. 화면 캡처에는 테스트 데이터만 사용한다.
 
 - Swift Testing(`import Testing`)을 쓴다. `CoupleKit/Tests/`에 기능별로 둔다.
 - 반드시 테스트: ViewModel의 상태 변화, 분기가 있는 로직, 버그 재현.

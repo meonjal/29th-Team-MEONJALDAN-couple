@@ -2,18 +2,24 @@ import SwiftUI
 
 /// 명세: packages/design-tokens/components/TopNavBar.md
 public struct TopNavBar: View {
+  private let partnerAssetKey: String?
   private let title: String
   private let unreadNotificationCount: Int
   private let onNotificationTap: () -> Void
+  private let onPartnerTap: () -> Void
   private let onMenuTap: () -> Void
 
   public init(
     title: String = "콩닥",
+    partnerAssetKey: String? = nil,
     unreadNotificationCount: Int = 0,
+    onPartnerTap: @escaping () -> Void = {},
     onNotificationTap: @escaping () -> Void,
     onMenuTap: @escaping () -> Void
   ) {
     self.title = title
+    self.onPartnerTap = onPartnerTap
+    self.partnerAssetKey = partnerAssetKey
     self.unreadNotificationCount = unreadNotificationCount
     self.onNotificationTap = onNotificationTap
     self.onMenuTap = onMenuTap
@@ -21,8 +27,28 @@ public struct TopNavBar: View {
 
   public var body: some View {
     HStack(alignment: .center) {
-      logoView
-        .accessibilityLabel(title)
+      if let partnerAssetKey {
+        Button(action: onPartnerTap) {
+          HStack(spacing: Tokens.spacingSm) {
+            CoupleRemoteImage(assetKey: partnerAssetKey) { image in
+              image.resizable().scaledToFit()
+            } placeholder: {
+              logoView
+            }
+            .frame(width: 52, height: 44)
+            Image(systemName: "heart.fill")
+              .foregroundStyle(Tokens.colorStatusDanger)
+              .padding(.horizontal, Tokens.spacingMd)
+              .padding(.vertical, Tokens.spacingSm)
+              .background(Tokens.colorBgSurface, in: Capsule())
+          }
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("상대방과 마음 주고받기")
+      } else {
+        logoView.accessibilityLabel(title)
+      }
 
       Spacer()
 
@@ -40,7 +66,8 @@ public struct TopNavBar: View {
                 .offset(x: 1, y: 1)
             }
           }
-          .frame(width: Tokens.spacingLg, height: Tokens.spacingLg)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
@@ -50,7 +77,8 @@ public struct TopNavBar: View {
           CoupleTemplateIcon(assetName: "ic_settings", fallbackSystemName: "gearshape.fill")
             .foregroundStyle(Tokens.colorIconDisabled)
             .frame(width: 22, height: 22)
-            .frame(width: Tokens.spacingLg, height: Tokens.spacingLg)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("설정")

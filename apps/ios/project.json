@@ -64,13 +64,14 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/App/**/*.swift",
+        "{projectRoot}/UITests/**/*.swift",
         "{projectRoot}/CoupleKit/**/*.swift",
         "{projectRoot}/.swift-format"
       ],
       "options": {
         "commands": [
           "node tools/scripts/check-native-boundaries.mjs",
-          "cd apps/ios && find App CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format lint --strict"
+          "cd apps/ios && find App UITests CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format lint --strict"
         ],
         "parallel": false
       }
@@ -78,7 +79,7 @@
     "format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "find App CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format format --in-place",
+        "command": "find App UITests CoupleKit/Sources CoupleKit/Tests CoupleKit/Package.swift -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 xcrun swift-format format --in-place",
         "cwd": "{projectRoot}"
       }
     }

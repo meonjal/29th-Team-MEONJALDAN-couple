@@ -8,7 +8,19 @@ struct CoupleApp: App {
   private let questionFetcher: TodayQuestionFetching
   private let emotionFetcher: EmotionFetching
 
+  private let sessionStore: UTSessionStore?
+
   init() {
+    #if DEBUG
+      if ProcessInfo.processInfo.arguments.contains("-ut-screenshots") {
+        analytics = NoopAnalyticsTracker()
+        questionFetcher = PreviewTodayQuestionFetcher()
+        emotionFetcher = PreviewEmotionFetcher()
+        sessionStore = nil
+        return
+      }
+    #endif
+    sessionStore = UTSessionStore()
     // API 주소는 빌드 설정(API_BASE_URL)에서 Info.plist로 주입한다.
     if let baseURL = Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String {
       APIClientAPIConfiguration.shared.basePath = baseURL
@@ -37,7 +49,8 @@ struct CoupleApp: App {
         viewModel: HomeViewModel(
           questionFetcher: questionFetcher,
           emotionFetcher: emotionFetcher,
-          analytics: analytics
+          analytics: analytics,
+          sessionStore: sessionStore
         )
       )
     }
