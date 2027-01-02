@@ -163,4 +163,41 @@ struct UTFlowTests {
     #expect(model.journalRecords == UTSampleData.initialRecords)
     #expect(model.toast?.style == .error)
   }
+
+  @Test func 읽지_못하는_기존_기록은_초기화_전까지_덮어쓰지_않는다() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = UTSessionStore(directory: directory)
+    try store.save(UTSession())
+    let unreadable = Data("unknown format".utf8)
+    try unreadable.write(to: store.file)
+    let model = HomeViewModel(sessionStore: store)
+    model.completeOnboarding(result: .rabbit)
+    #expect(model.isOnboardingPresented)
+    #expect(model.toast?.style == .error)
+    #expect(try Data(contentsOf: store.file) == unreadable)
+    await model.resetSession()
+    model.completeOnboarding(result: .cat)
+    #expect(try store.load().result == .cat)
+  }
+
+  @Test func 사진_답변은_첨부한_사본만_공개하고_중복_등록하지_않는다() async {
+    let model = HomeViewModel(showOnboardingOnStart: false)
+    await model.load()
+    let images = (0..<4).map { Data([UInt8($0)]) }
+    model.openComposer(.photo)
+    model.submitPhotoRecords(
+      photos: [], caption: "", asTodayQuestionAnswer: true, localPhotos: images + [Data([4])])
+    #expect(!model.hasAnsweredTodayQuestion)
+    #expect(model.composer == .photo)
+    model.submitPhotoRecords(
+      photos: [], caption: "", asTodayQuestionAnswer: true, localPhotos: images)
+    #expect(model.hasAnsweredTodayQuestion)
+    #expect(model.myAnswerRecord?.localPhotos == images)
+    #expect(model.myAnswerRecord?.samplePhoto == nil)
+    model.openTodayQuestion(for: .view)
+    #expect(model.todayQuestionSheetMode == .reveal)
+    model.submitTodayQuestionAnswer("중복 답변")
+    #expect(model.journalRecords.count == UTSampleData.initialRecords.count + 1)
+  }
 }

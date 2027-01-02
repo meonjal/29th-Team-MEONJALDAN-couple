@@ -55,6 +55,24 @@ final class UTFlowUITests: XCTestCase {
     button("설정").tap()
     button("시안 A (캐릭터)").tap()
 
+    // Both orders use the real foreground timer. Start with whichever order is due on this device.
+    var previousFirst: String?
+    for round in 1...2 {
+      button("설정").tap()
+      button("A/B 모두 10초씩 보기").tap()
+      let comparison = input("home.comparison")
+      let first = comparison.label
+      XCTAssertTrue(["시안 A", "시안 B"].contains(first))
+      XCTAssertNotEqual(first, previousFirst)
+      previousFirst = first
+      capture("02-compare-\(round)-first")
+      let second = first == "시안 A" ? "시안 B" : "시안 A"
+      XCTAssertTrue(comparison.wait(for: \.label, toEqual: second, timeout: 14))
+      capture("02-compare-\(round)-second")
+      XCTAssertTrue(comparison.waitForNonExistence(timeout: 14))
+      XCTAssertTrue(news.waitForExistence(timeout: 5))
+    }
+
     button("home.highlight").tap()
     XCTAssertTrue(app.staticTexts["퇴근길에 만나서 찍은 우리 📸"].waitForExistence(timeout: 5))
     capture("02-news")
@@ -84,6 +102,9 @@ final class UTFlowUITests: XCTestCase {
     caption.tap()
     caption.typeText("Coffee")
     capture("03-text")
+    button("사진").tap()
+    XCTAssertTrue(button("올리기").isEnabled)
+    button("텍스트").tap()
     button("올리기").tap()
     XCTAssertTrue(
       app.descendants(matching: .any)

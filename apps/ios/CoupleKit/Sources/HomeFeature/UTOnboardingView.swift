@@ -21,9 +21,16 @@ struct UTOnboardingView: View {
       if !isShowingResult { topBar }
       if !started {
         Spacer()
-        Image(systemName: "questionmark.circle.fill")
-          .font(.system(size: Tokens.fontSizeDisplay))
-          .foregroundStyle(Tokens.colorIconDisabled)
+        Image(systemName: "cat.fill")
+          .resizable().scaledToFit()
+          .frame(width: 88, height: 76)
+          .foregroundStyle(Tokens.colorBgMuted)
+          .overlay {
+            Image(systemName: "questionmark")
+              .font(.system(size: Tokens.fontSizeDisplay, weight: .bold))
+              .foregroundStyle(Tokens.colorIconDisabled)
+          }
+          .accessibilityHidden(true)
         Text("우리가 함께 키울\n캐릭터를 찾아볼까요?")
           .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeDisplay))
           .foregroundStyle(Tokens.colorTextPrimary)
@@ -35,7 +42,7 @@ struct UTOnboardingView: View {
           .multilineTextAlignment(.center)
         Spacer()
         primaryAction("설문 시작하기") { started = true }
-          .padding(.horizontal, Tokens.spacingMl)
+          .padding(.horizontal, Tokens.spacingCompact)
       } else if isShowingResult {
         resultContent
           .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -74,15 +81,17 @@ struct UTOnboardingView: View {
 
         Spacer()
 
-        Button(action: onSkip) {
-          Text("건너뛰기")
-            .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeSubhead))
-            .foregroundStyle(Tokens.colorTextSecondary)
-            .padding(.horizontal, Tokens.spacingXs)
-            .padding(.vertical, Tokens.spacingSm)
+        if !started {
+          Button(action: onSkip) {
+            Text("건너뛰기")
+              .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeSubhead))
+              .foregroundStyle(Tokens.colorTextSecondary)
+              .padding(.horizontal, Tokens.spacingXs)
+              .padding(.vertical, Tokens.spacingSm)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("온보딩 건너뛰기")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("온보딩 건너뛰기")
       }
 
       if started {
@@ -92,7 +101,7 @@ struct UTOnboardingView: View {
           .monospacedDigit()
       }
     }
-    .padding(.horizontal, Tokens.spacingMl)
+    .padding(.horizontal, Tokens.spacingCompact)
     .padding(.top, Tokens.spacingCompact)
     .padding(.bottom, Tokens.spacingSm)
   }
@@ -121,7 +130,7 @@ struct UTOnboardingView: View {
       ScrollView(.vertical, showsIndicators: false) {
         VStack(alignment: .leading, spacing: Tokens.spacingLg) {
           questionCard(for: question)
-            .padding(.top, Tokens.spacingLg)
+            .padding(.top, Tokens.spacingXxl)
 
           VStack(spacing: Tokens.spacingCompact) {
             ForEach(question.options) { option in
@@ -131,6 +140,7 @@ struct UTOnboardingView: View {
         }
         .padding(.bottom, Tokens.spacingMd)
       }
+      .id(question.id)
 
       if currentStep == questions.count - 1 {
         primaryAction("완료", enabled: selectedAnswers.count == questions.count) {
@@ -144,7 +154,7 @@ struct UTOnboardingView: View {
           .padding(.bottom, Tokens.spacingLg)
       }
     }
-    .padding(.horizontal, Tokens.spacingMl)
+    .padding(.horizontal, Tokens.spacingCompact)
     .padding(.top, Tokens.spacingXs)
   }
 

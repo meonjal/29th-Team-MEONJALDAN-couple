@@ -47,16 +47,27 @@ struct UTRecordDetailSheet: View {
       sheetHandle
 
       HStack {
+        if record.authorName == UTSampleData.partnerName {
+          CoupleRemoteImage(assetKey: "character_partner") { image in
+            image.resizable().scaledToFill()
+          } placeholder: {
+            Tokens.colorBgPage
+          }
+          .frame(width: 44, height: 44)
+          .clipShape(Circle())
+          .overlay(Circle().stroke(Tokens.colorBorderBrand, lineWidth: 1))
+          .accessibilityHidden(true)
+        }
         VStack(alignment: .leading, spacing: Tokens.spacingXxs) {
           Text(record.isMine ? "내가 남긴 기록" : "\(record.authorName)의 기록")
             .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeHeading))
             .foregroundStyle(Tokens.colorTextPrimary)
           HStack(spacing: Tokens.spacingXs) {
-            if let location = record.locationLabel {
-              Text(location)
-              Text("·")
-            }
             Text(record.timeLabel)
+            if let location = record.locationLabel {
+              Text("·")
+              Text(location)
+            }
           }
           .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeCaption))
           .foregroundStyle(Tokens.colorTextSecondary)
@@ -70,6 +81,20 @@ struct UTRecordDetailSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("닫기")
+      }
+
+      if !record.bodyText.isEmpty {
+        let bodyText = Text(record.bodyText)
+          .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeBody))
+          .foregroundStyle(Tokens.colorTextPrimary)
+          .lineSpacing(4)
+          .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .vertical) {
+          bodyText
+          ScrollView { bodyText.frame(maxWidth: .infinity, alignment: .leading) }
+        }
+        .frame(maxHeight: 160, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
       }
 
       if !record.localPhotos.isEmpty {
@@ -91,7 +116,10 @@ struct UTRecordDetailSheet: View {
           }
         }
       } else if let photo = record.samplePhoto {
-        UTSamplePhotoCard(photo: photo, height: 196, showsTitleBadge: false)
+        ViewThatFits(in: .vertical) {
+          UTSamplePhotoCard(photo: photo, height: 266, showsTitleBadge: false)
+          UTSamplePhotoCard(photo: photo, height: 176, showsTitleBadge: false)
+        }
       }
 
       if let number = record.questionNumber, let prompt = record.questionPrompt {
@@ -119,20 +147,6 @@ struct UTRecordDetailSheet: View {
         .padding(Tokens.spacingCompact)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Tokens.radiusMd).fill(Tokens.colorSkyAlpha25))
-      }
-
-      if !record.bodyText.isEmpty {
-        let bodyText = Text(record.bodyText)
-          .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeBody))
-          .foregroundStyle(Tokens.colorTextPrimary)
-          .lineSpacing(4)
-          .fixedSize(horizontal: false, vertical: true)
-        ViewThatFits(in: .vertical) {
-          bodyText
-          ScrollView { bodyText.frame(maxWidth: .infinity, alignment: .leading) }
-        }
-        .frame(maxHeight: 160, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
       }
 
       if !record.emotionTags.isEmpty {
@@ -213,7 +227,7 @@ struct UTTodayQuestionSheet: View {
       ScrollView(.vertical, showsIndicators: false) {
         VStack(alignment: .leading, spacing: Tokens.spacingMd) {
           questionHeaderCard
-            .padding(.top, Tokens.spacingLg)
+            .padding(.top, Tokens.spacingXxl)
 
           switch mode {
           case .compose:
@@ -222,7 +236,7 @@ struct UTTodayQuestionSheet: View {
             revealContent
           }
         }
-        .padding(.horizontal, Tokens.spacingMl)
+        .padding(.horizontal, Tokens.spacingCompact)
         .padding(.bottom, Tokens.spacingLg)
       }
       .scrollDismissesKeyboard(.interactively)
@@ -253,7 +267,7 @@ struct UTTodayQuestionSheet: View {
         .foregroundStyle(Tokens.colorTextBrand)
 
       Text(question.content)
-        .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeTitle))
+        .font(CoupleFont.font(.memomentKkukkukk, size: Tokens.fontSizeSubtitle))
         .foregroundStyle(Tokens.colorTextPrimary)
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
@@ -537,15 +551,14 @@ struct UTTodayQuestionSheet: View {
           .frame(maxWidth: .infinity)
           .padding(.vertical, Tokens.spacingMd)
           .background(
-            RoundedRectangle(cornerRadius: Tokens.radiusMd)
-              .fill(trimmedDraft.isEmpty ? Tokens.colorBgDisabled : Tokens.colorBgInverse)
+            Capsule().fill(
+              trimmedDraft.isEmpty || loadingPhoto ? Tokens.colorBgDisabled : Tokens.colorBgInverse)
           )
       }
       .buttonStyle(.plain)
       .disabled(trimmedDraft.isEmpty || loadingPhoto)
-      .padding(.horizontal, Tokens.spacingMl)
-      .padding(.top, Tokens.spacingSm)
-      .padding(.bottom, Tokens.spacingLg)
+      .padding(.horizontal, Tokens.spacingCompact)
+      .padding(.vertical, Tokens.spacingSm)
 
     case .reveal:
       HStack(spacing: Tokens.spacingSm) {
@@ -601,6 +614,74 @@ struct UTPhotoComposeSheet: View {
   @State private var postAsAnswer = false
   @State private var confirmClose = false
   @FocusState private var editing: Bool
+  @State private var selectedMode: HomeRecordAction?
+
+  private var isTextMode: Bool {
+    photos.isEmpty && (selectedMode ?? mode) == .text
+  }
+
+  private var modeTabs: some View {
+    HStack(spacing: 0) {
+      ForEach(HomeRecordAction.allCases, id: \.rawValue) { action in
+        let selected = action == (selectedMode ?? mode)
+        let available = action == .photo || action == .text
+        Button {
+          selectedMode = action
+          editing = action == .text
+        } label: {
+          Text(action.title)
+            .font(
+              CoupleFont.font(
+                selected ? .pretendardSemiBold : .pretendardRegular, size: Tokens.fontSizeBody)
+            )
+            .foregroundStyle(selected ? Tokens.colorTextPrimary : Tokens.colorTextSecondary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+              if selected {
+                Capsule().fill(Tokens.colorTextPrimary).frame(width: 32, height: 4)
+              }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!available || loading)
+        .opacity(available ? 1 : 0.5)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+  }
+
+  private var captionInput: some View {
+    TextField(
+      photos.isEmpty ? "오늘 있었던 일을 자유롭게 적어보세요." : "한 줄 남기기 (선택)", text: $caption,
+      axis: .vertical
+    )
+    .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeBody))
+    .foregroundStyle(Tokens.colorTextPrimary)
+    .focused($editing)
+    .lineLimit(isTextMode ? 8...14 : 2...6)
+    .padding(Tokens.spacingMd)
+    .background(Tokens.colorBgSurface, in: RoundedRectangle(cornerRadius: Tokens.radiusLg))
+    .accessibilityIdentifier("record.caption")
+  }
+
+  @ViewBuilder
+  private var albumButton: some View {
+    if photos.count < 4 {
+      RecordPhotosButton(limit: 4 - photos.count, loading: $loading, append: { photos += $0 }) {
+        Label(
+          photos.isEmpty ? "앨범에서 고르기" : "더 추가 (\(photos.count)/4)",
+          systemImage: "photo.on.rectangle"
+        )
+        .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeBody))
+        .foregroundStyle(Tokens.colorTextPrimary)
+        .frame(maxWidth: .infinity, minHeight: photos.isEmpty && !isTextMode ? 136 : 48)
+        .background(
+          Tokens.colorBgSurface, in: RoundedRectangle(cornerRadius: Tokens.radiusLg))
+      }
+      .buttonStyle(.plain)
+    }
+  }
 
   private var canSubmit: Bool {
     !loading
@@ -612,6 +693,7 @@ struct UTPhotoComposeSheet: View {
       navigationBar(title: photos.isEmpty ? "자유롭게 남기기" : "지금 이 순간") {
         if photos.isEmpty && caption.isEmpty { onClose() } else { confirmClose = true }
       }
+      if photos.isEmpty { modeTabs }
       ScrollView {
         VStack(alignment: .leading, spacing: Tokens.spacingMd) {
           if !photos.isEmpty {
@@ -620,33 +702,9 @@ struct UTPhotoComposeSheet: View {
               if photos.isEmpty { postAsAnswer = false }
             }
           }
-          if photos.count < 4 {
-            RecordPhotosButton(limit: 4 - photos.count, loading: $loading, append: { photos += $0 })
-            {
-              Label(
-                photos.isEmpty ? "앨범에서 고르기" : "더 추가 (\(photos.count)/4)",
-                systemImage: "photo.on.rectangle"
-              )
-              .font(CoupleFont.font(.pretendardSemiBold, size: Tokens.fontSizeBody))
-              .foregroundStyle(Tokens.colorTextPrimary)
-              .frame(maxWidth: .infinity, minHeight: photos.isEmpty && mode == .photo ? 136 : 48)
-              .background(
-                Tokens.colorBgSurface, in: RoundedRectangle(cornerRadius: Tokens.radiusLg))
-            }
-            .buttonStyle(.plain)
-          }
-
-          TextField(
-            photos.isEmpty ? "오늘 있었던 일을 자유롭게 적어보세요." : "한 줄 남기기 (선택)", text: $caption,
-            axis: .vertical
-          )
-          .font(CoupleFont.font(.pretendardRegular, size: Tokens.fontSizeBody))
-          .foregroundStyle(Tokens.colorTextPrimary)
-          .focused($editing)
-          .lineLimit(photos.isEmpty ? 6...12 : 2...6)
-          .padding(Tokens.spacingMd)
-          .background(Tokens.colorBgSurface, in: RoundedRectangle(cornerRadius: Tokens.radiusLg))
-          .accessibilityIdentifier("record.caption")
+          if isTextMode { captionInput }
+          albumButton
+          if !isTextMode { captionInput }
 
           if canAnswer && !photos.isEmpty {
             Toggle(isOn: $postAsAnswer) {
@@ -684,7 +742,7 @@ struct UTPhotoComposeSheet: View {
       .padding(.vertical, Tokens.spacingSm)
     }
     .background(Tokens.colorBgPage.ignoresSafeArea())
-    .onAppear { editing = mode == .text }
+    .onAppear { editing = isTextMode }
     .confirmationDialog("작성한 내용을 지울까요?", isPresented: $confirmClose, titleVisibility: .visible) {
       Button("지우고 나가기", role: .destructive, action: onClose)
       Button("계속 작성하기", role: .cancel) {}
@@ -816,7 +874,8 @@ private func navigationBar(title: String, onBack: @escaping () -> Void) -> some 
         Image(systemName: "chevron.left")
           .font(.system(size: Tokens.fontSizeSubtitle, weight: .semibold))
           .foregroundStyle(Tokens.colorIconPrimary)
-          .frame(width: 36, height: 36, alignment: .leading)
+          .frame(width: 44, height: 44, alignment: .leading)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel("뒤로가기")

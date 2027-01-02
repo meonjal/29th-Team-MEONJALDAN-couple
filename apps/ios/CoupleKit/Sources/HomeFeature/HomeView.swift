@@ -86,6 +86,13 @@ public struct HomeView: View {
           || viewModel.isEmotionReplySheetPresented || viewModel.emotionCallState.isPresented
       )
 
+      if let comparison {
+        Color.clear
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(comparison.current.title)
+          .accessibilityIdentifier("home.comparison")
+      }
+
       if viewModel.isRecordMenuExpanded {
         sheetOverlay(
           dismissLabel: "남기기 시트 닫기",

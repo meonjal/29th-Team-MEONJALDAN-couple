@@ -140,7 +140,7 @@ struct UTHomeVariantBView: View {
           .monospacedDigit()
           .lineLimit(1)
       }
-      Text("짱구 (나)")
+      Text(voiceRecord.isMine ? "\(voiceRecord.authorName) (나)" : voiceRecord.authorName)
         .font(CoupleFont.font(.pretendardMedium, size: Tokens.fontSizeCaption))
         .foregroundStyle(Tokens.colorTextTitle)
     }
@@ -367,8 +367,8 @@ struct UTHomeVariantBView: View {
     records.first(where: { $0.kind == .voice })
       ?? UTJournalRecord(
         id: "ut-record-voice-1",
-        authorName: summary.partnerName,
-        isMine: false,
+        authorName: summary.myName,
+        isMine: true,
         kind: .voice,
         bodyText: "퇴근길에 잠깐 목소리 남겼어! 오늘 하루도 정말 수고 많았어",
         voiceDuration: "0:24",

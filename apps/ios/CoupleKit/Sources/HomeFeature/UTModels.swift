@@ -465,7 +465,7 @@ public enum UTSampleData {
     ),
     UTOnboardingQuestion(
       id: 7,
-      title: "기념일이\n다가오면 나는?",
+      title: "기념일이 다가오면\n나는?",
       weight: 1,
       options: [
         UTOnboardingOption(questionId: 7, text: "편지와 깜짝 선물을 준비한다", characterType: .puppy),
@@ -531,8 +531,8 @@ public enum UTSampleData {
     ),
     UTJournalRecord(
       id: "ut-record-voice-1",
-      authorName: partnerName,
-      isMine: false,
+      authorName: myName,
+      isMine: true,
       kind: .voice,
       bodyText: "퇴근길에 잠깐 목소리 남겼어! 오늘 하루도 정말 수고 많았어",
       voiceDuration: "0:24",

@@ -162,6 +162,7 @@ public final class HomeViewModel {
   private(set) var composer: HomeRecordAction?
   private let sessionStore: UTSessionStore?
   private var session = UTSession()
+  private var sessionReadFailed = false
   public private(set) var isUTSettingsPresented: Bool = false
   private let fetcher: HomeFetching
   private let questionFetcher: TodayQuestionFetching
@@ -195,6 +196,7 @@ public final class HomeViewModel {
         isOnboardingPresented = showOnboardingOnStart && !restored.finishedSurvey
       }
     } catch {
+      sessionReadFailed = true
       toast = HomeToast(message: "저장한 기록을 읽지 못했어요.", style: .error)
     }
   }
@@ -658,6 +660,7 @@ public final class HomeViewModel {
     questionGeneration &+= 1
     questionCard = .loaded(currentTodayQuestion)
     todayQuestionSheetMode = .reveal
+    toast = HomeToast(message: "답변을 남겼어요!", style: .success)
   }
 
   public func toggleQuestionReaction(_ reaction: UTQuestionReaction) {
@@ -747,6 +750,11 @@ public final class HomeViewModel {
 
   /// Publish only after the atomic write succeeds, leaving the draft intact on failure.
   private func save(_ change: (inout UTSession) -> Void) -> Bool {
+    // 다른 버전이나 일시적인 읽기 오류로 기존 참여자의 기록을 덮어쓰지 않는다.
+    guard !sessionReadFailed else {
+      toast = HomeToast(message: "기존 기록을 확인할 수 없어요. 앱을 다시 열어 주세요.", style: .error)
+      return false
+    }
     var next = session
     change(&next)
     do {
@@ -771,6 +779,7 @@ public final class HomeViewModel {
     questionGeneration &+= 1
     callSessionGeneration &+= 1
     session = UTSession()
+    sessionReadFailed = false
     journalRecords = UTSampleData.initialRecords
     selectedRecordForDetail = nil
     selectedDiaryDay = 4
