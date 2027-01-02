@@ -77,7 +77,7 @@ xcodebuild -exportArchive -archivePath build/Couple.xcarchive \
 ## 테스트
 
 - [UT 진행과 화면 대조](UT.md)에 홈 A/B 전환 방법, 비교 조건, 화면별 Figma 기준과 실기기 확인 항목을 정리한다.
-- iOS가 변경된 PR에서는 기존 빌드 후 `CoupleUT` 스킴의 XCUITest를 실행한다. 테스트 데이터로 생성한 화면 캡처는 GitHub Actions의 `ios-ut-screens-*`에 7일간 보관한다.
+- `CoupleUT` 스킴은 시뮬레이터에서 수동으로 실행하는 XCUITest용이다. 화면 캡처에는 테스트 데이터만 사용한다.
 
 - Swift Testing(`import Testing`)을 쓴다. `CoupleKit/Tests/`에 기능별로 둔다.
 - 반드시 테스트: ViewModel의 상태 변화, 분기가 있는 로직, 버그 재현.
